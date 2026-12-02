@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.13.1](https://github.com/AqueGen/AutoSay/compare/v1.13.0...v1.13.1) (2026-12-02)
+
+
+### Bug Fixes
+
+* **toc:** support 12.1.7 (interface 120107) ([#56](https://github.com/AqueGen/AutoSay/issues/56)) ([8d14e38](https://github.com/AqueGen/AutoSay/commit/8d14e38f2b73836fc285dbffb58b8797ecbe7991))
+
 ## [1.13.0](https://github.com/AqueGen/AutoSay/compare/v1.12.0...v1.13.0) (2026-10-31)
 
 
