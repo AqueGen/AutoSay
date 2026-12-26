@@ -110,13 +110,22 @@ describe("Settings window", function()
     end
   end)
 
-  it("marks the cell of the Group page that has no box", function()
-    Addon:OpenConfig(nil, "group")
-    local dashes = 0
-    for _, item in ipairs(game.Shown("FontString")) do
-      if item.text == "-" and item.justify == "CENTER" then dashes = dashes + 1 end
+  it("marks the cell of the Group page that has no box and dims it with its row and column", function()
+    local function dash()
+      W.ShowPage("group")
+      local found = {}
+      for _, item in ipairs(game.Shown("FontString")) do
+        if item.text == "-" and item.justify == "CENTER" then found[#found + 1] = item end
+      end
+      assert.equals(1, #found)
+      return found[1].color[4]
     end
-    assert.equals(1, dashes)
+    Addon:OpenConfig()
+    assert.equals(1, dash())
+    p.instance.enabled = false
+    assert.equals(W.OFF[4], dash())
+    p.instance.enabled, p.party.enabled, p.raid.enabled = true, false, false
+    assert.equals(W.OFF[4], dash())
   end)
 
   it("fits the Behaviour page without a scroll bar", function()
@@ -133,6 +142,25 @@ describe("Settings window", function()
     assert.equals(row("Join Party"), row("Enter Instance"))
     assert.equals(row("Leave Group"), row("Random Player Joins"))
     assert.not_equals(row("Join Party"), row("Leave Group"))
+  end)
+
+  it("says why simulated buttons are grey", function()
+    local HINT = "join a party, a raid or an instance first"
+    p.testMode = true
+    Addon:OpenConfig(nil, "testMode")
+    assert.is_false(game.Button("Leave Group"):IsEnabled())
+    assert.is_not_nil(text(HINT))
+    Addon.testState.simulatedGroupType = "PARTY"
+    W.ShowPage("testMode")
+    assert.is_true(game.Button("Leave Group"):IsEnabled())
+    assert.is_nil(text(HINT))
+    p.enabled, Addon.testState.simulatedGroupType = false, nil
+    W.ShowPage("testMode")
+    assert.is_nil(text(HINT))
+    for _, name in ipairs({ "Join Party", "Random Player Joins", "Guild Greeting", "Simulate M+ Flow", "Simulate Timed" }) do
+      assert.is_false(game.Button(name):IsEnabled(), name)
+    end
+    assert.is_true(game.Button("Copy log"):IsEnabled())
   end)
 
   it("leaves the grey note out while no listed line is grey", function()
@@ -303,6 +331,26 @@ describe("Settings window", function()
     game.Button("Reset"):Press()
     assert.equals(1, resets)
     assert.has_error(function() game.Button("Cancel") end)
+  end)
+
+  it("asks before another profile is copied over the one in use", function()
+    Addon.db.profiles.Raid.party.customGreetings = { { text = "from raid", enabled = true } }
+    p.party.customGreetings = { { text = "mine", enabled = true } }
+    Addon:OpenConfig(nil, "profiles")
+    local copy
+    for _, frame in ipairs(game.Shown("Button")) do
+      if frame.onSelect and frame:IsVisible() and frame.placeholder == "Choose a profile" and not copy then copy = frame end
+    end
+    local function own() return Addon.db.profile.party.customGreetings[1].text end
+    assert.is_false(copy.onSelect("Raid"))
+    assert.is_not_nil(text("Copy from the profile Raid?"))
+    assert.equals("mine", own())
+    game.Button("Cancel"):Press()
+    assert.equals("mine", own())
+    copy.onSelect("Raid")
+    game.Button("Copy"):Press()
+    assert.equals("from raid", own())
+    assert.is_not_nil(text("Copied from Raid."))
   end)
 
   it("stays below the panel that waits for a click", function()

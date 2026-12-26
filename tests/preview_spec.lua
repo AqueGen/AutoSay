@@ -151,8 +151,16 @@ describe("Preview", function()
     p.enabled = true
     for _, key in ipairs({ "party", "raid", "instance" }) do p[key].enabled = false end
     p.mythicplus.enabled = false
-    assert.same({ {}, { "Preview nothing note" } }, { Addon:PreviewLines() })
+    assert.same({ {}, { "Preview chats off note" } }, { Addon:PreviewLines() })
     p.social.rolePhrases, role = true, "NONE"
+    assert.same({ {}, { "Preview chats off note" } }, { Addon:PreviewLines() })
+  end)
+
+  it("tells triggers that are off from chats that are off", function()
+    for _, key in ipairs({ "party", "raid", "instance" }) do
+      for _, name in ipairs({ "onSelfJoin", "onOthersJoin", "onReconnect", "sendGoodbye", "sendGoodbyeOnRunEnd" }) do p[key][name] = false end
+    end
+    p.guild.enabled, p.mythicplus.enabled = false, false
     assert.same({ {}, { "Preview nothing note" } }, { Addon:PreviewLines() })
   end)
 

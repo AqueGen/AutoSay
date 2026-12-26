@@ -12,7 +12,7 @@ Colors, borders and spacing come from the LibVelvet-1.0 copy in `Libs/` (`Tokens
 - Guild, Mythic+ and Simulation are in the menu only while they are on. When the page shown goes away, Quick setup comes up.
 - A box is one subject: title, a line under it, then the controls. A short count or state may stand at the right of the title.
 - The footer has "Made in Ukraine" in the bottom left corner, under the menu, and the result of the last action beside it, in line with the page. The result goes away with a change of page or profile.
-- A question opens inside the window, over a dark shade. It is asked before a main style replaces the ticks, before Reset to defaults (Behaviour and Profiles pages) and before a profile is deleted. Escape answers Cancel; the next Escape closes the window.
+- A question opens inside the window, over a dark shade. It is asked before a main style replaces the ticks, before Reset to defaults (Behaviour and Profiles pages), before another profile is copied over the one in use and before a profile is deleted. Escape answers Cancel; the next Escape closes the window.
 
 ## Controls
 

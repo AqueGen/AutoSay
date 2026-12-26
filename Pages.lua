@@ -291,7 +291,7 @@ W.AddPage("group", { title = L["Group"], draw = function()
     W.y = W.y + (#Phrases.OffChannels(p, GROUP) > 0 and 32 or 20)
     for _, row in ipairs(GRID) do
         local name, label, tip, parent = unpack(row)
-        local anyOn = false
+        local anyOn, blank = false, nil
         for i, key in ipairs(GROUP) do
             local cellTip = type(tip) == "table" and tip[key] or type(tip) == "string" and tip
             if cellTip then
@@ -305,8 +305,12 @@ W.AddPage("group", { title = L["Group"], draw = function()
                     title = W.ChatNames({ key }) .. ": " .. label, tip = cellTip, off = off,
                 })
             else
-                W.Text("-", columnX(i), W.y + 4, COLUMN_W, T.muted):SetJustifyH("CENTER")
+                blank = i
             end
+        end
+        if blank then
+            local on = anyOn and not Phrases.ChannelIsOff(p, GROUP[blank])
+            W.Text("-", columnX(blank), W.y + 4, COLUMN_W, on and T.muted or W.OFF):SetJustifyH("CENTER")
         end
         W.Text(label, parent and PAD + 18 or PAD, W.y + 4, nil, anyOn and T.text or W.OFF)
         W.y = W.y + 26
@@ -437,8 +441,14 @@ W.AddPage("profiles", { title = L["Profiles"], draw = function()
     local none = #others == 0
     profileRow(L["Profile copy"], L["Profile copy note"], function(x)
         W.Dropdown("copyProfile", x, W.y, 260, others, nil, function(name)
-            db:CopyProfile(name)
-            W.Say(L["Profile copied"]:format(name))
+            W.Ask({
+                title = L["Profile copy title"]:format(name), text = L["Profile copy confirm"], yes = L["Copy"],
+                accept = function()
+                    db:CopyProfile(name)
+                    W.Say(L["Profile copied"]:format(name))
+                end,
+            })
+            return false
         end, { off = none, placeholder = none and L["No other profile"] or L["Choose a profile"] })
     end)
     profileRow(L["Profile delete"], L["Profile delete note"], function(x)
@@ -499,23 +509,25 @@ W.AddPage("testMode", {
         W.Box(L["Test Mode"])
         W.Note(L["Test mode description"])
         W.EndBox()
-        local noGroup = not state.simulatedGroupType
+        local off = not profile().enabled
+        local noGroup = off or not state.simulatedGroupType
         W.Box(L["Party"] .. " / " .. L["Raid"])
         W.Buttons({
-            { "simParty", L["Join Party"], simulate("TestJoinParty"), { tip = L["Simulate joining a party"] } },
-            { "simRaid", L["Join Raid"], simulate("TestJoinRaid"), { tip = L["Simulate joining a raid"] } },
-            { "simInstance", L["Enter Instance"], simulate("TestJoinInstance"), { tip = L["Simulate zoning into an instance group"] } },
+            { "simParty", L["Join Party"], simulate("TestJoinParty"), { tip = L["Simulate joining a party"], off = off } },
+            { "simRaid", L["Join Raid"], simulate("TestJoinRaid"), { tip = L["Simulate joining a raid"], off = off } },
+            { "simInstance", L["Enter Instance"], simulate("TestJoinInstance"), { tip = L["Simulate zoning into an instance group"], off = off } },
         })
         W.Buttons({
             { "simLeave", L["Leave Group"], simulate("TestLeaveGroup"), { tip = L["Simulate leaving current group"], off = noGroup } },
             { "simReconnect", L["Reconnect"], simulate("TestReconnect"), { tip = L["Simulate reconnecting to group"], off = noGroup } },
             { "simPlayer", L["Random Player Joins"], simulate("TestPlayerJoins"), { tip = L["Simulate a random player joining your group"], off = noGroup } },
         })
+        if noGroup and not off then W.Note(L["Simulate group first"]) end
         W.EndBox()
         W.Box(L["Guild"])
         W.Buttons({
-            { "simGuild", L["Guild Greeting"], simulate("TestGuildGreeting"), { tip = L["Simulate guild login greeting"] } },
-            { "simGuildBye", L["Guild Goodbye"], simulate("TestGuildGoodbye"), { tip = L["Simulate guild logout goodbye"] } },
+            { "simGuild", L["Guild Greeting"], simulate("TestGuildGreeting"), { tip = L["Simulate guild login greeting"], off = off } },
+            { "simGuildBye", L["Guild Goodbye"], simulate("TestGuildGoodbye"), { tip = L["Simulate guild logout goodbye"], off = off } },
         })
         W.EndBox()
         W.Box(L["Mythic+"])
@@ -525,10 +537,10 @@ W.AddPage("testMode", {
         W.y = W.y + 22 + GAP
         W.Note(L["Simulate role desc"])
         W.Buttons({
-            { "simFlow", L["Simulate M+ Flow"], simulate("TestMythicPlusFlow"), { tip = L["Simulate M+ flow desc"] } },
-            { "simStart", L["Simulate Key Start"], simulate("TestKeyStart"), { tip = L["Simulate key start desc"] } },
-            { "simTimed", L["Simulate Timed"], simulate("TestCompletionTimed"), { tip = L["Simulate completing a timed M+ key"] } },
-            { "simDepleted", L["Simulate Depleted"], simulate("TestCompletionDepleted"), { tip = L["Simulate completing a depleted M+ key"] } },
+            { "simFlow", L["Simulate M+ Flow"], simulate("TestMythicPlusFlow"), { tip = L["Simulate M+ flow desc"], off = off } },
+            { "simStart", L["Simulate Key Start"], simulate("TestKeyStart"), { tip = L["Simulate key start desc"], off = off } },
+            { "simTimed", L["Simulate Timed"], simulate("TestCompletionTimed"), { tip = L["Simulate completing a timed M+ key"], off = off } },
+            { "simDepleted", L["Simulate Depleted"], simulate("TestCompletionDepleted"), { tip = L["Simulate completing a depleted M+ key"], off = off } },
         })
         W.EndBox()
         W.Box(L["Simulation context"])

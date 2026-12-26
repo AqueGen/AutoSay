@@ -115,7 +115,7 @@ Pick a main style to replace the selected phrases, or tick styles one by one: a 
 Shown while Simulation is on (Behaviour page or `/as testmode`). Buttons fake joins, leaves, reconnects, guild logins and Mythic+ runs without sending anything, and the Debug section holds the debug log and the session log.
 
 ### Profiles
-Save different configurations and pick one per character. **Copy from** puts the settings of another profile into the one in use, **Reset** returns it to the defaults, and **Delete** asks first.
+Save different configurations and pick one per character. **Copy from** puts the settings of another profile into the one in use, **Reset** returns it to the defaults, and **Delete** removes one that is not in use. All three ask first.
 
 ## Built-in Messages
 
