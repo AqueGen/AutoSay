@@ -1,5 +1,7 @@
-# Libraries (downloaded by packager)
-Libs/
+# Libraries: fetched by the packager from .pkgmeta, never committed - except LibVelvet-1.0,
+# a copy refreshed with Velvet's tools/sync.ps1
+Libs/*
+!Libs/LibVelvet-1.0/
 
 # WoW generated files
 *.bak
