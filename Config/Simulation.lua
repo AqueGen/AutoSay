@@ -203,13 +203,7 @@ Kit.Pages.testMode = function()
                         order = 2,
                         width = 0.8,
                         get = function() return Addon.testState.simulatedHour == nil end,
-                        set = function(_, val)
-                            if val then
-                                Addon.testState.simulatedHour = nil
-                            else
-                                Addon.testState.simulatedHour = tonumber(date("%H"))
-                            end
-                        end,
+                        set = function(_, val) Addon:SetRealTime(val) end,
                         disabled = function() return not Addon.db.profile.testMode end,
                     },
                     simulateHour = {

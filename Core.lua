@@ -699,7 +699,7 @@ function Addon:OnProfileSwitched(event, _, sourceName)
         -- retired" - and the tables came from the source, so the source's history is the
         -- right one to read.
         self:MigrateRetiredPhrases(sourceName)
-        LibStub("AceConfigRegistry-3.0"):NotifyChange("AutoSay")
+        self:SettingsChanged()
         return
     end
     if event == "OnProfileReset" then
@@ -709,7 +709,7 @@ function Addon:OnProfileSwitched(event, _, sourceName)
     else
         self:RunProfileMigrations()
     end
-    LibStub("AceConfigRegistry-3.0"):NotifyChange("AutoSay") -- the open panel shows the old profile
+    self:SettingsChanged() -- the open panel shows the old profile
 end
 
 function Addon:RunProfileMigrations()
@@ -1599,7 +1599,7 @@ end
 function Addon:SetConfirmEnabled(on)
     self.db.profile.confirm.enabled = on
     if not on then self:ConfirmDismiss() end
-    LibStub("AceConfigRegistry-3.0"):NotifyChange("AutoSay")
+    self:SettingsChanged()
 end
 
 function Addon:IsConfirmPinned(template)
@@ -1907,7 +1907,7 @@ function Addon:ApplyStyleBundle(style, replace, state)
     end
 
     self:BumpConfigView()
-    LibStub("AceConfigRegistry-3.0"):NotifyChange("AutoSay")
+    self:SettingsChanged()
     local doneKey = state and "Style bundle applied" or "Style bundle removed"
     self:Print(L[doneKey] .. ": |cFFFFFF00" .. L["Style " .. style] .. "|r")
 end

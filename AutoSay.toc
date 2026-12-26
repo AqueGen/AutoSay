@@ -37,10 +37,12 @@ Locales\enUS.lua
 # Core files
 MessageLogic.lua
 Messages.lua
+Phrases.lua
 SocialGate.lua
 Humanizer.lua
 Confirm.lua
 Core.lua
+Actions.lua
 ConfirmPanel.lua
 WhatsNew.lua
 Log.lua

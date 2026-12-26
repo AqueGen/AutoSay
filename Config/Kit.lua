@@ -3,7 +3,8 @@ local ADDON_NAME, AutoSay = ...
 local Addon = LibStub("AceAddon-3.0"):GetAddon(ADDON_NAME)
 local L = LibStub("AceLocale-3.0"):GetLocale(ADDON_NAME)
 
-local MAX_CUSTOM_MESSAGES = 10
+local Phrases = AutoSay.Phrases
+local MAX_CUSTOM_MESSAGES = Phrases.MAX_OWN
 
 -- Style bundle picker state (UI only, deliberately not saved to the profile)
 
@@ -18,134 +19,13 @@ local function TagSuffix(word)
     return " |cFF888888[" .. word .. "]|r"
 end
 
--- Checkbox label for a preset message: tagged phrases carry a grey suffix, style word first,
--- then the role/faction tag, then the trigger: [fun, tank, self].
--- Inside its own style group the style word is redundant, so it is left out.
--- Time-of-day phrases have no style word, just their band: [morning] / [evening] / [night].
-local function PresetLabel(msg, ownStyleGroup, styleName)
-    if msg.band then return msg.text .. " |cFF888888[" .. msg.band .. "]|r" end
-    local tags = {}
-    if msg.style and not ownStyleGroup then
-        table.insert(tags, styleName and L["Style " .. msg.style] or msg.style)
-    end
-    if msg.role then
-        -- The role reads best as its group-finder icon, not a word
-        table.insert(tags, string.format("|A:roleicon-tiny-%s:14:14|a", AutoSay.RoleWords[msg.role] or "dps"))
-    elseif msg.faction then
-        table.insert(tags, msg.faction:lower())
-    end
-    -- No trigger tag: the phrase lists are split by occasion now, so the tab already said it.
-    -- A {names} slot needs no tag either - it is written in the phrase for anyone to see,
-    -- and the switch that fills it carries the matching [names] tag of its own.
-    if #tags == 0 then return msg.text end
-    return msg.text .. " |cFF888888[" .. table.concat(tags, ", ") .. "]|r"
+local function PresetLabel(msg, styleLabel)
+    local tag = Phrases.Tag(msg, styleLabel)
+    return tag and msg.text .. " |cFF888888[" .. tag .. "]|r" or msg.text
 end
 
--- Role-tagged rows are never hidden or greyed by the character's class: the profile can be
--- shared across characters (mage today, tank alt tomorrow), so every role stays configurable.
--- The runtime pick already filters by the actual current role.
-
--- A phrase is ACTIVE only while everything it depends on is switched on (AND semantics):
--- the occasion is the tab it sits on, a {names} slot needs that tab's naming switch, and a
--- role or time-of-day tag needs its master switch on the Style tab. An inactive phrase stays
--- visible but greyed out, next to the switch that would bring it back.
--- settingsFn always resolves to the channel's settings; poolKind says which switch of that
--- table governs this list.
--- A reconnect draws from the Reconnects list and only falls back to the greetings when that
--- list has nothing to say. So "On reconnect" keeps a greeting row live only while the
--- channel's reconnect list is silent: with a reconnect phrase the sender can use, the
--- fallback never runs, and a greeting row that no join trigger can reach is dead however
--- it looks. Silence is judged the way every other row here is judged - by the switches, not
--- by this character's role or the hour, both of which change under a panel that stays open.
-local function ReconnectFallsBackToGreetings(settings, channelKey)
-    if not settings.onReconnect then return false end
-    local social = Addon.db.profile.social
-    local live = {}
-    for _, msg in ipairs(AutoSay.Reconnects) do
-        live[msg.key] = (msg.band == nil or social.timeOfDay == true)
-            and (msg.role == nil or social.rolePhrases == true)
-    end
-    -- A custom line the sender refuses is silence too: CustomTextUsable drops {role} with the
-    -- master switch off, and on guild chat whatever the switch says
-    local customs = settings.customReconnects
-    if customs then
-        local usable = {}
-        for _, entry in ipairs(customs) do
-            local roleText = entry.text and entry.text:find("{role}", 1, true)
-            if not roleText or (social.rolePhrases == true and channelKey ~= "guild") then
-                usable[#usable + 1] = entry
-            end
-        end
-        customs = usable
-    end
-    return AutoSay.MessageLogic.PoolIsSilent(settings.enabledReconnects, live, customs)
-end
-
---- The M+ pools share a gate the channel pools do not have: they all speak in party chat
---- and all sit under the M+ master switch
-local function IsMPlusPoolKind(poolKind)
-    return poolKind == "mplusKey"
-        or poolKind == "mplusCompletionTimed"
-        or poolKind == "mplusCompletionDepleted"
-end
-
-local function PhraseActive(msg, settingsFn, poolKind, channelKey)
-    -- Nothing is sent at all while the addon is off, so nothing in any list is live
-    if not Addon.db.profile.enabled then return false end
-    local roleDependent = msg.role or msg.text:find("{role}", 1, true)
-    local slotted = msg.text:find("{names}", 1, true) ~= nil
-    if roleDependent and not Addon.db.profile.social.rolePhrases then return false end
-    -- The runtime refuses role phrases on guild chat whatever the master switch says
-    if roleDependent and channelKey == "guild" then return false end
-    if msg.band and not Addon.db.profile.social.timeOfDay then return false end
-    if not settingsFn then return true end
-    local settings = settingsFn()
-    if not settings then return true end
-
-    -- The switch that governs this particular list. A channel switched off silences all of
-    -- them; beyond that a goodbye list follows the goodbye toggle, a reconnect list follows
-    -- the reconnect toggle, and so on. Without this only the greetings list ever greyed.
-    if IsMPlusPoolKind(poolKind) then
-        if not settings.enabled then return false end
-        -- Said in party chat, so the party switch silences these as well
-        if Addon.db.profile.party.enabled == false then return false end
-        -- Beyond the master switch each M+ pool has its own trigger: each completion
-        -- outcome follows its own switch, and the key announce needs one of its two
-        -- announce moments switched on
-        if poolKind == "mplusCompletionTimed" and not settings.completionTimedEnabled then return false end
-        if poolKind == "mplusCompletionDepleted" and not settings.completionDepletedEnabled then return false end
-        if poolKind == "mplusKey" and not (settings.announceOnFull or settings.announceOnStart) then
-            return false
-        end
-    else
-        if settings.enabled == false then return false end
-        if poolKind == "goodbyes" then
-            -- Two occasions feed this list now, and either one keeps it alive
-            if not (settings.sendGoodbye or settings.sendGoodbyeOnRunEnd) then return false end
-        elseif poolKind == "reconnects" then
-            if not settings.onReconnect then return false end
-        elseif poolKind == "login" then
-            if not settings.onMemberLogin then return false end
-        elseif poolKind == "greetingsSelf" then
-            -- A phrase written around a {names} slot is waiting for the switch on this very
-            -- tab: without names there is nothing to put in the hole, and the sentence that
-            -- remains is not one anybody wrote
-            if slotted and not settings.includeGroupNames then return false end
-            -- This list is what goes out when you arrive, and a reconnect borrows it when
-            -- the reconnect list has nothing the addon could say
-            if not (settings.onSelfJoin or ReconnectFallsBackToGreetings(settings, channelKey)) then
-                return false
-            end
-        elseif poolKind == "greetingsOthers" then
-            if not settings.onOthersJoin then return false end
-            if slotted and not settings.includeNames then return false end
-        end
-    end
-    -- {names} rows are deliberately NOT greyed when the names options are off: the runtime
-    -- still sends them with the slot stripped ("welcome {names}!" -> "welcome!"), so a grey
-    -- row would claim "unused" about a phrase that is very much in play (and on guild, which
-    -- has no names options at all, it would lock the row for good)
-    return true
+local function PhraseActive(msg, poolKind, channelKey)
+    return Phrases.Active(Addon.db.profile, msg, channelKey, poolKind)
 end
 
 -- Channels sharing the Group tab, in AutoSay.Channels order (guild keeps its own tab)
@@ -164,30 +44,13 @@ local channelLabel = {
 -- is wide enough for the full "Instance" caption).
 local MATRIX_LABEL_WIDTH, MATRIX_COL_WIDTH = 2.0, 0.55
 
--- Channel descriptors for a shared matrix: which profile table each column writes to
--- enabled<Pool> -> custom<Pool>: the custom list that feeds the same occasion
-local CUSTOMS_BY_ENABLED_KEY = {
-    enabledGreetingsSelf = "customGreetings",
-    enabledGreetingsOthers = "customGreetings",
-    enabledGoodbyes = "customGoodbyes",
-    enabledReconnects = "customReconnects",
-    enabledLoginGreetings = "customLoginGreetings",
-    enabledKeyAnnounce = "customKeyAnnounce",
-    enabledCompletionTimed = "customCompletionTimed",
-    enabledCompletionDepleted = "customCompletionDepleted",
-}
-
 local function MatrixChannels(keys, enabledKey, poolKind)
-    local channels = {}
+    local channels = { list = Phrases.NewList(keys, enabledKey, poolKind) }
     for _, key in ipairs(keys) do
         channels[#channels + 1] = {
             key = key,
             poolKind = poolKind,
-            customsKey = CUSTOMS_BY_ENABLED_KEY[enabledKey],
             tableFn = function() return Addon.db.profile[key][enabledKey] end,
-            -- Always exposed now: every list has a switch of its own to follow, not just
-            -- the greetings list with its trigger toggles
-            settingsFn = function() return Addon.db.profile[key] end,
         }
     end
     return channels
@@ -196,8 +59,7 @@ end
 --- A channel switched off on the General tab. Its triggers and phrases change nothing
 --- until it is switched back on, so both are shown as inactive rather than merely ignored.
 local function ChannelIsOff(ch)
-    local settings = ch.settingsFn and ch.settingsFn()
-    return settings ~= nil and settings.enabled == false
+    return Phrases.ChannelIsOff(Addon.db.profile, ch.key)
 end
 
 --- Warning row for the channels that are switched off, naming the tab that switches them
@@ -215,9 +77,7 @@ end
 
 --- Mythic+ speaks in party chat, so the party switch reaches it too. Same warning row the
 --- phrase matrices carry, on a tab that has no channel columns of its own to grey.
-local MythicPlusPartyNotice = ChannelOffNotice({
-    { key = "party", settingsFn = function() return Addon.db.profile.party end },
-})
+local MythicPlusPartyNotice = ChannelOffNotice({ { key = "party" } })
 
 -- AceConfig numeric widths are fixed pixels while the flow layout packs a visual line
 -- until it runs out of window: on a wide window two logical rows interleave. A zero-text
@@ -297,77 +157,26 @@ end
 --- until now.
 local function EmptyPoolNotice(pool, channels)
     return function()
-        local names = {}
-        for _, ch in ipairs(channels) do
-            local settings = ch.settingsFn and ch.settingsFn()
-            local flags = settings and ch.tableFn and ch.tableFn()
-            if flags and not ChannelIsOff(ch) then
-                local anyLive = false
-                for _, msg in ipairs(pool) do
-                    if flags[msg.key] and PhraseActive(msg, ch.settingsFn, ch.poolKind, ch.key) then
-                        anyLive = true
-                        break
-                    end
-                end
-                -- A custom line counts as content the same way the phrase list does
-                if not anyLive and ch.customsKey and settings[ch.customsKey] then
-                    for _, entry in ipairs(settings[ch.customsKey]) do
-                        if entry.enabled and entry.text and entry.text:match("%S") then
-                            anyLive = true
-                            break
-                        end
-                    end
-                end
-                -- Only worth saying when something upstream would have let a line out
-                if not anyLive and PhraseActive({ key = "probe", text = "probe" },
-                    ch.settingsFn, ch.poolKind, ch.key) then
-                    names[#names + 1] = channelLabel[ch.key] or ch.key
-                end
-            end
-        end
+        local names = Phrases.EmptyChannels(Addon.db.profile, channels.list, pool)
         if #names == 0 then return "" end
+        for i, key in ipairs(names) do names[i] = channelLabel[key] or key end
         return "|cFFFF7F3F" .. string.format(L["Nothing selected notice"],
             table.concat(names, ", ")) .. "|r"
     end
-end
-
---- Phrases this channel could never say, whatever is ticked: the guild has no group role and
---- no newcomers of its own (guild member logins have their own list), so those rows would be
---- permanently dead decoration on that tab.
-local function PoolForChannels(pool, channels)
-    local kind = channels[1].poolKind
-    local side = (kind == "greetingsSelf" and "self")
-        or (kind == "greetingsOthers" and "others") or nil
-    local guildOnly = #channels == 1 and channels[1].key == "guild"
-    if not side and not guildOnly then return pool end
-    local kept = {}
-    for _, msg in ipairs(pool) do
-        local roleBound = msg.role ~= nil or msg.text:find("{role}", 1, true) ~= nil
-        local fitsSide = AutoSay.MessageLogic.PhraseInPool(msg, { side = side })
-        -- Guild chat has no group role, and its arrivals have their own list
-        if fitsSide and not (guildOnly and roleBound) then kept[#kept + 1] = msg end
-    end
-    return kept
 end
 
 -- One tick per phrase, whatever the number of channels: a ticked row is on in every channel
 -- the list serves. The db keeps its per-channel tables, and a profile from before the merge
 -- can still differ between them: such a row shows AceGUI's grey "mixed" tick, and a click
 -- writes the same value to all of them.
-local function TriState(onCount, total)
-    if onCount == 0 then return false end
-    if onCount == total then return true end
-    return nil
-end
 local function BuildMessageMatrix(poolId, pool, channels)
-    pool = PoolForChannels(pool, channels)
+    local list = channels.list
+    pool = Phrases.PoolFor(pool, list)
     local function Selected()
         local snap = snapshots[poolId]
         local epoch = Addon.configViewEpoch or 0
         if not snap or snap.epoch ~= epoch then
-            local tables = {}
-            for i, ch in ipairs(channels) do tables[i] = ch.tableFn() end
-            snap = { epoch = epoch, keys = AutoSay.MessageLogic.SelectedKeys(pool, tables) }
+            snap = { epoch = epoch, keys = Phrases.Selected(Addon.db.profile, list, pool) }
             snapshots[poolId] = snap
         end
         return snap.keys
@@ -412,44 +221,14 @@ local function BuildMessageMatrix(poolId, pool, channels)
     }
 
     -- Greyed rows are gated elsewhere - point at the tab that re-activates them
-    if not IsMPlusPoolKind(channels[1].poolKind) then
+    if not Phrases.IsMPlus(list.kind) then
         args.tagNote = {
             type = "description", order = 0.5, fontSize = "small",
             name = "|cFF888888" .. L["Tag navigation note"] .. "|r",
         }
     end
 
-    local byStyle = { classic = {} }
-    for _, msg in ipairs(pool) do
-        local style = msg.style or (msg.band and "timeofday") or "classic"
-        byStyle[style] = byStyle[style] or {}
-        table.insert(byStyle[style], msg)
-    end
-
-    local styles = { "classic" }
-    if byStyle.timeofday then styles[#styles + 1] = "timeofday" end
-    for _, style in ipairs(AutoSay.MessageStyles) do
-        -- classic is already the first section: it is a bundle id, not a phrase tag
-        if style ~= "classic" and byStyle[style] then styles[#styles + 1] = style end
-    end
-
-    -- Single column reads top-to-bottom, so give it an order: untagged first, then grouped
-    -- by tag (morning/evening/night, self before newcomers, tank/healer/dps), then alphabet
-    local bandOrder = { morning = 1, evening = 2, night = 3 }
-    local triggerOrder = { self = 1, others = 2 }
-    local roleOrder = { TANK = 1, HEALER = 2, DAMAGER = 3 }
-    local function PhraseSort(a, b)
-        local av, bv = bandOrder[a.band] or 0, bandOrder[b.band] or 0
-        if av ~= bv then return av < bv end
-        av, bv = triggerOrder[a.trigger] or 0, triggerOrder[b.trigger] or 0
-        if av ~= bv then return av < bv end
-        av, bv = roleOrder[a.role] or 0, roleOrder[b.role] or 0
-        if av ~= bv then return av < bv end
-        return a.text:lower() < b.text:lower()
-    end
-    for _, bucket in pairs(byStyle) do
-        table.sort(bucket, PhraseSort)
-    end
+    local sections = Phrases.Sections(pool)
 
     -- Everything starts folded: fifteen sections open on Classic pushed the rest of
     -- the list, and the custom-message boxes below it, off the visible area
@@ -457,8 +236,8 @@ local function BuildMessageMatrix(poolId, pool, channels)
     local open = shownStyle[poolId]
 
     local order = 1
-    for _, style in ipairs(styles) do
-        local entries = byStyle[style]
+    for _, section in ipairs(sections) do
+        local style, entries = section.id, section.entries
         local label
         if style == "classic" then
             label = L["Classic"]
@@ -468,10 +247,10 @@ local function BuildMessageMatrix(poolId, pool, channels)
             label = L["Style " .. style]
         end
 
-        local folded = function() return #styles > 1 and not open[style] end
+        local folded = function() return #sections > 1 and not open[style] end
 
         -- Pools without style phrases (guild login greetings) get a plain list, no accordion
-        if #styles > 1 then
+        if #sections > 1 then
             args["head_" .. style] = {
                 type = "execute", order = order, width = "full",
                 dialogControl = "AutoSayCollapse",
@@ -483,16 +262,7 @@ local function BuildMessageMatrix(poolId, pool, channels)
                 -- off, and "17 phrases" answered none of those. In the matrix a phrase
                 -- counts as active when at least one channel can currently send it.
                 name = function()
-                    local active = 0
-                    for _, msg in ipairs(entries) do
-                        for _, ch in ipairs(channels) do
-                            if ch.tableFn()[msg.key]
-                                and PhraseActive(msg, ch.settingsFn, ch.poolKind, ch.key) then
-                                active = active + 1
-                                break
-                            end
-                        end
-                    end
+                    local active = Phrases.CountSendable(Addon.db.profile, list, entries)
                     local colour = (active == 0 and "|cFF888888")
                         or (active == #entries and "|cFF00FF00")
                         or "|cFFFFD100"
@@ -511,19 +281,10 @@ local function BuildMessageMatrix(poolId, pool, channels)
             -- Each greys once there is nothing left for it to do.
             local sectionHidden = function() return not AllView() or folded() end
             local function SetSection(val)
-                for _, msg in ipairs(entries) do
-                    for _, ch in ipairs(channels) do ch.tableFn()[msg.key] = val end
-                end
-                LibStub("AceConfigRegistry-3.0"):NotifyChange("AutoSay")
+                Phrases.SetRows(Addon.db.profile, list, entries, val)
+                Addon:SettingsChanged()
             end
-            local function AnyIs(val)
-                for _, msg in ipairs(entries) do
-                    for _, ch in ipairs(channels) do
-                        if (ch.tableFn()[msg.key] and true or false) == val then return true end
-                    end
-                end
-                return false
-            end
+            local function AnyIs(val) return Phrases.AnyRowIs(Addon.db.profile, list, entries, val) end
             args["all_" .. style] = {
                 type = "execute", order = order, width = 0.7,
                 name = L["Enable all"], desc = L["Tick every phrase of this section"],
@@ -543,8 +304,8 @@ local function BuildMessageMatrix(poolId, pool, channels)
         end
 
         for _, msg in ipairs(entries) do
-            local plainLabel = PresetLabel(msg, msg.style ~= nil)
-            local taggedLabel = PresetLabel(msg, false, true)
+            local plainLabel = PresetLabel(msg)
+            local taggedLabel = PresetLabel(msg, msg.style and L["Style " .. msg.style])
             local rowHidden = function()
                 if AllView() then return folded() end
                 return not Selected()[msg.key]
@@ -561,43 +322,17 @@ local function BuildMessageMatrix(poolId, pool, channels)
                 width = "relative", relWidth = 0.92,
                 hidden = rowHidden,
                 -- Greyed out, not gone, while no channel could send it
-                disabled = function()
-                    for _, ch in ipairs(channels) do
-                        if PhraseActive(msg, ch.settingsFn, ch.poolKind, ch.key) then return false end
-                    end
-                    return true
-                end,
+                disabled = function() return not Phrases.RowActive(Addon.db.profile, list, msg) end,
                 tristate = #channels > 1,
-                get = function()
-                    local on = 0
-                    for _, ch in ipairs(channels) do
-                        if ch.tableFn()[msg.key] then on = on + 1 end
-                    end
-                    return TriState(on, #channels)
-                end,
+                get = function() return Phrases.RowState(Addon.db.profile, list, msg) end,
                 -- AceGUI cycles a tristate box ticked -> mixed -> clear, so nil means clear here
-                set = function(_, val)
-                    for _, ch in ipairs(channels) do ch.tableFn()[msg.key] = val == true end
-                end,
+                set = function(_, val) Phrases.SetRows(Addon.db.profile, list, { msg }, val == true) end,
             }
             order = order + 1
         end
     end
 
     return args
-end
-
--- {dungeon}/{key} only resolve on the M+ path; elsewhere they are stripped on send.
--- The text is accepted, but the player hears about it once per session.
-local function WarnMPlusTokens(text)
-    if Addon.mplusTokenHintShown then return end
-    for _, token in ipairs(AutoSay.MPlusTokens) do
-        if text:find(token, 1, true) then
-            Addon.mplusTokenHintShown = true
-            Addon:Print(L["Mythic+ placeholders ({dungeon}, {key}, {upgrade}, {time}) only work in Mythic+ messages - they are removed from other messages."])
-            return
-        end
-    end
 end
 
 -- Build a custom message list UI group for any message type
@@ -642,10 +377,7 @@ local function BuildCustomMessageList(channel, customsKey, labelKey, poolKind)
             disabled = function()
                 local entry = (Addon.db.profile[channel][customsKey] or {})[idx]
                 if not entry or not entry.text then return false end
-                return not PhraseActive({ key = "custom", text = entry.text },
-                    function() return Addon.db.profile[channel] end, poolKind, channel)
-                    -- channel is the profile key here ("guild"), which is what the guild
-                    -- role rule inside PhraseActive matches on
+                return not PhraseActive({ key = "custom", text = entry.text }, poolKind, channel)
             end,
             get = function()
                 local entry = (Addon.db.profile[channel][customsKey] or {})[idx]
@@ -692,7 +424,7 @@ local function BuildCustomMessageList(channel, customsKey, labelKey, poolKind)
         get = function() return "" end,
         set = function(_, val)
             if val and val ~= "" then
-                if channel ~= "mythicplus" then WarnMPlusTokens(val) end
+                if channel ~= "mythicplus" then Addon:WarnMPlusTokens(val) end
                 local list = Addon.db.profile[channel][customsKey]
                 if not list then
                     list = {}
@@ -709,36 +441,14 @@ local function BuildCustomMessageList(channel, customsKey, labelKey, poolKind)
     return args
 end
 
--- One list of own lines for several channels. The db keeps a list per channel; this shows
--- their texts once each and writes every add, tick and delete to all of them.
-local function SharedCustomTexts(channels, customsKey)
-    local texts, seen = {}, {}
-    for _, ch in ipairs(channels) do
-        for _, entry in ipairs(Addon.db.profile[ch.key][customsKey] or {}) do
-            if entry.text and not seen[entry.text] then
-                seen[entry.text] = true
-                texts[#texts + 1] = entry.text
-            end
-        end
-    end
-    return texts
-end
-
-local function EachCustomEntry(channels, customsKey, text, fn)
-    for _, ch in ipairs(channels) do
-        for _, entry in ipairs(Addon.db.profile[ch.key][customsKey] or {}) do
-            if entry.text == text then fn(entry, ch) end
-        end
-    end
-end
-
 local function BuildSharedCustomList(channels, customsKey, labelKey)
+    local list = channels.list
     local args = {
         header = {
             type = "description", order = 1, fontSize = "medium",
             name = function()
                 return string.format("%s (%d/%d)", L[labelKey],
-                    #SharedCustomTexts(channels, customsKey), MAX_CUSTOM_MESSAGES)
+                    #Phrases.OwnTexts(Addon.db.profile, list), MAX_CUSTOM_MESSAGES)
             end,
         },
     }
@@ -748,7 +458,7 @@ local function BuildSharedCustomList(channels, customsKey, labelKey)
     for i = 1, slots do
         local idx = i
         local baseOrder = 10 + (i - 1) * 3
-        local function Text() return SharedCustomTexts(channels, customsKey)[idx] end
+        local function Text() return Phrases.OwnTexts(Addon.db.profile, list)[idx] end
         local function Hidden() return Text() == nil end
         args["pin_" .. idx] = PinCell(baseOrder - 0.5, Text)
         args["toggle_" .. idx] = {
@@ -758,50 +468,17 @@ local function BuildSharedCustomList(channels, customsKey, labelKey)
             disabled = function()
                 local text = Text()
                 if not text then return false end
-                for _, ch in ipairs(channels) do
-                    if PhraseActive({ key = "custom", text = text }, ch.settingsFn, ch.poolKind, ch.key) then
-                        return false
-                    end
-                end
-                return true
+                return not Phrases.RowActive(Addon.db.profile, list, { key = "custom", text = text })
             end,
             -- Mixed while a line written before the lists were shared is on in some chats only
             tristate = true,
-            get = function()
-                local on = {}
-                EachCustomEntry(channels, customsKey, Text(), function(entry, ch)
-                    if entry.enabled then on[ch.key] = true end
-                end)
-                local n = 0
-                for _ in pairs(on) do n = n + 1 end
-                return TriState(n, #channels)
-            end,
+            get = function() return Phrases.OwnState(Addon.db.profile, list, Text()) end,
             -- Ticking makes the line go out in every chat, so a chat that lacks it gets a copy.
             -- All chats or none, as with Add: a full list leaves the row as it was.
             set = function(_, val)
-                local text = Text()
-                if val == true then
-                    local missing = {}
-                    for _, ch in ipairs(channels) do
-                        local settings = Addon.db.profile[ch.key]
-                        settings[customsKey] = settings[customsKey] or {}
-                        local present = false
-                        for _, entry in ipairs(settings[customsKey]) do
-                            if entry.text == text then present = true end
-                        end
-                        if not present then
-                            if #settings[customsKey] >= MAX_CUSTOM_MESSAGES then
-                                Addon:Print(L["Own lines full"])
-                                return
-                            end
-                            missing[#missing + 1] = settings[customsKey]
-                        end
-                    end
-                    for _, list in ipairs(missing) do
-                        table.insert(list, { text = text, enabled = true })
-                    end
+                if not Phrases.SetOwn(Addon.db.profile, list, Text(), val == true) then
+                    Addon:Print(L["Own lines full"])
                 end
-                EachCustomEntry(channels, customsKey, text, function(entry) entry.enabled = val == true end)
             end,
         }
         args["delete_" .. idx] = {
@@ -809,14 +486,8 @@ local function BuildSharedCustomList(channels, customsKey, labelKey)
             name = L["Delete"],
             hidden = Hidden,
             func = function()
-                local text = Text()
-                for _, ch in ipairs(channels) do
-                    local list = Addon.db.profile[ch.key][customsKey]
-                    for j = #(list or {}), 1, -1 do
-                        if list[j].text == text then table.remove(list, j) end
-                    end
-                end
-                LibStub("AceConfigRegistry-3.0"):NotifyChange("AutoSay")
+                Phrases.DeleteOwn(Addon.db.profile, list, Text())
+                Addon:SettingsChanged()
             end,
         }
     end
@@ -824,7 +495,7 @@ local function BuildSharedCustomList(channels, customsKey, labelKey)
         type = "input", order = 10 + slots * 3, width = "full",
         name = L["Add"],
         hidden = function()
-            return #SharedCustomTexts(channels, customsKey) >= MAX_CUSTOM_MESSAGES
+            return #Phrases.OwnTexts(Addon.db.profile, list) >= MAX_CUSTOM_MESSAGES
         end,
         validate = function(_, val)
             -- SendChatMessage errors out above 255 bytes
@@ -834,30 +505,12 @@ local function BuildSharedCustomList(channels, customsKey, labelKey)
         get = function() return "" end,
         set = function(_, val)
             if not val or val == "" then return end
-            -- All chats or none: a line that went into some lists only would read as on
-            -- while another chat never says it
-            local adds = {}
-            for _, ch in ipairs(channels) do
-                local settings = Addon.db.profile[ch.key]
-                settings[customsKey] = settings[customsKey] or {}
-                local present = false
-                for _, entry in ipairs(settings[customsKey]) do
-                    if entry.text == val then present = true end
-                end
-                if not present then
-                    if #settings[customsKey] >= MAX_CUSTOM_MESSAGES then
-                        Addon:Print(L["Own lines full"])
-                        return
-                    end
-                    adds[#adds + 1] = settings[customsKey]
-                end
+            if not Phrases.SetOwn(Addon.db.profile, list, val, true) then
+                Addon:Print(L["Own lines full"])
+                return
             end
-            WarnMPlusTokens(val)
-            for _, list in ipairs(adds) do
-                table.insert(list, { text = val, enabled = true })
-            end
-            EachCustomEntry(channels, customsKey, val, function(entry) entry.enabled = true end)
-            LibStub("AceConfigRegistry-3.0"):NotifyChange("AutoSay")
+            Addon:WarnMPlusTokens(val)
+            Addon:SettingsChanged()
         end,
     }
     return args
@@ -890,71 +543,7 @@ local function ClassLabel(token)
     return color and color:WrapTextInColorCode(name) or name
 end
 
---- Which switch governs a pool, keyed by the settings table it writes to
-local POOL_KIND_BY_KEY = {
-    enabledGreetingsSelf = "greetingsSelf",
-    enabledGreetingsOthers = "greetingsOthers",
-    enabledGoodbyes = "goodbyes",
-    enabledReconnects = "reconnects",
-    enabledLoginGreetings = "login",
-    enabledKeyAnnounce = "mplusKey",
-    enabledCompletionTimed = "mplusCompletionTimed",
-    enabledCompletionDepleted = "mplusCompletionDepleted",
-}
-
---- Every settings table a pool can be enabled in: the channels, or the single M+ table
-local function PoolTargets(pool)
-    local targets = {}
-    if pool.mplus then
-        targets[1] = { key = "mythicplus", settings = Addon.db.profile.mythicplus }
-    else
-        for _, c in ipairs(AutoSay.Channels) do
-            targets[#targets + 1] = { key = c.key, settings = Addon.db.profile[c.key] }
-        end
-    end
-    return targets
-end
-
---- total    phrases the set owns
---- selected ticked on at least one channel
---- sendable of those, the ones at least one channel could send right now
---- full     every phrase ticked on every channel that has the pool, which is what
----          ticking the style would produce - a phrase ticked in one channel only must not
----          colour the set as finished
-local function CountPhrases(matches)
-    local total, selected, sendable, full = 0, 0, 0, true
-    for _, pool in ipairs(AutoSay.StylePools) do
-        local poolKind = POOL_KIND_BY_KEY[pool.enabledKey]
-        local targets = PoolTargets(pool)
-        for _, msg in ipairs(AutoSay[pool.messages]) do
-            if matches(msg) and AutoSay.MessageLogic.PhraseInPool(msg, pool) then
-                total = total + 1
-                local on, canSend = false, false
-                for _, target in ipairs(targets) do
-                    local flags = target.settings and target.settings[pool.enabledKey]
-                    if flags then
-                        if flags[msg.key] then
-                            on = true
-                            if not canSend and PhraseActive(msg, function() return target.settings end,
-                                poolKind, target.key) then
-                                canSend = true
-                            end
-                        else
-                            full = false
-                        end
-                    end
-                end
-                if on then selected = selected + 1 end
-                if canSend then sendable = sendable + 1 end
-            end
-        end
-    end
-    return total, selected, sendable, full
-end
-
-local function StyleCounts(style)
-    return CountPhrases(function(msg) return AutoSay.MessageLogic.StyleMatches(msg, style) end)
-end
+local function StyleCounts(style) return Phrases.StyleCounts(Addon.db.profile, style) end
 
 local bundleDescCache = {}
 local function BundleDesc(style)
@@ -964,20 +553,9 @@ local function BundleDesc(style)
     -- Counts, not the phrases themselves: a bundle holds dozens of lines, and a tooltip
     -- that listed them buried the one thing the button had to say. The phrases live on the
     -- Group, Guild and Mythic+ tabs, where they can be read and ticked one at a time.
-    local order, counts = {}, {}
-    for _, pool in ipairs(AutoSay.StylePools) do
-        local n = 0
-        for _, msg in ipairs(AutoSay[pool.messages]) do
-            if AutoSay.MessageLogic.StyleMatches(msg, style) then n = n + 1 end
-        end
-        if n > 0 then
-            if not counts[pool.header] then order[#order + 1] = pool.header end
-            counts[pool.header] = (counts[pool.header] or 0) + n
-        end
-    end
     local lines = {}
-    for j, header in ipairs(order) do
-        lines[j] = "|cFFFFD100" .. L[header] .. ":|r " .. string.format(L["%d phrases"], counts[header])
+    for j, item in ipairs(Phrases.StyleHeaders(style)) do
+        lines[j] = "|cFFFFD100" .. L[item.header] .. ":|r " .. string.format(L["%d phrases"], item.count)
     end
 
     -- Only what the row cannot show: the name is already coloured by how much of the set

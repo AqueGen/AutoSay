@@ -103,8 +103,7 @@ Kit.Pages.social = function()
                         width = "full",
                         get = function() return not Addon.db.profile.minimap.hide end,
                         set = function(_, val)
-                            Addon.db.profile.minimap.hide = not val
-                            Addon:UpdateMinimapIcon()
+                            Addon:SetMinimapShown(val)
                         end,
                     },
                     testModeEnabled = {
@@ -114,20 +113,7 @@ Kit.Pages.social = function()
                         order = 17,
                         width = "full",
                         get = function() return Addon.db.profile.testMode end,
-                        set = function(_, val)
-                            Addon.db.profile.testMode = val
-                            -- Same invalidation as the slash toggle: delayed sends
-                            -- built under the previous mode must not fire
-                            Addon.state.sendGeneration = Addon.state.sendGeneration + 1
-                            if val then
-                                Addon:Print("|cFFFF9900Simulation:|r |cFF00FF00ON|r")
-                            else
-                                Addon:Print("|cFFFF9900Simulation:|r |cFFFF0000OFF|r")
-                                Addon:TestReset()
-                                Addon.db.profile.debugMode = false
-                            end
-                            LibStub("AceConfigRegistry-3.0"):NotifyChange("AutoSay")
-                        end,
+                        set = function(_, val) Addon:SetSimulation(val) end,
                     },
                     resetWindowSize = {
                         type = "execute",
@@ -160,41 +146,7 @@ Kit.Pages.social = function()
                         width = 1.5,
                         confirm = true,
                         confirmText = L["Reset defaults confirm"],
-                        func = function()
-                            -- Snapshot before the reset flips it: a live simulation must be torn
-                            -- down completely (fabricated M+ listing, pending batches, flow flag),
-                            -- not just have its timers invalidated - but TestReset must NOT run
-                            -- for a user who never touched test mode, since it re-arms mid-group
-                            -- greeting/goodbye state
-                            local wasTestMode = Addon.db.profile.testMode
-                            -- ResetProfile fires OnProfileReset, and that callback stamps the
-                            -- one-shot migrations - without it the next login would migrate the
-                            -- freshly reset profile straight back off its defaults
-                            Addon.db:ResetProfile()
-                            -- ResetProfile only touches the profile, and "reset everything" has
-                            -- to mean the character's own memory too: the budget it has spent
-                            -- this hour, who it has already welcomed, and which phrase each pool
-                            -- said last. Left behind, a fresh-looking config would still be
-                            -- refusing to greet someone it met an hour ago.
-                            Addon:ClearGateCounters()
-                            Addon:ClearPhraseHistory()
-                            if wasTestMode then
-                                Addon:TestReset() -- bumps sendGeneration itself
-                            else
-                                -- Still invalidate delayed sends built before the reset. The
-                                -- guild-login batch cannot rely on its own stale-generation
-                                -- clear (a NEW login would cancel that timer and inherit the
-                                -- names), so drop the batch here explicitly.
-                                Addon.state.sendGeneration = Addon.state.sendGeneration + 1
-                                if Addon.state.guildLoginTimer then
-                                    Addon:CancelTimer(Addon.state.guildLoginTimer)
-                                    Addon.state.guildLoginTimer = nil
-                                end
-                                Addon.state.pendingGuildLogins = {}
-                            end
-                            LibStub("AceConfigRegistry-3.0"):NotifyChange("AutoSay")
-                            Addon:Print(L["Settings reset to defaults"])
-                        end,
+                        func = function() Addon:ResetToDefaults() end,
                     },
                 },
             },

@@ -148,12 +148,7 @@ Kit.Pages.general = function()
                         end,
                         get = function() return Addon.db.profile.mainStyle or "custom" end,
                         set = function(_, id)
-                            if id == "custom" then
-                                Addon.db.profile.mainStyle = nil
-                                return
-                            end
-                            Addon.db.profile.mainStyle = id
-                            Addon:ApplyStyleBundle(id, true, true)
+                            Addon:SetMainStyle(id ~= "custom" and id or nil)
                         end,
                         confirm = function(_, id)
                             if id == "custom" then return false end
