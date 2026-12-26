@@ -214,6 +214,33 @@ function Phrases.Sections(pool)
     return sections
 end
 
+--- The sections with only the phrases to show. A search looks at every phrase, by its text and
+--- by the start of its style name; without one only the keys in opts.keys are left, if given.
+function Phrases.Filter(sections, opts)
+    local query = (opts.query or ""):match("^%s*(.-)%s*$"):lower()
+    local shown, count = {}, 0
+    for _, section in ipairs(sections) do
+        if not opts.style or opts.style == section.id then
+            local byName = query ~= "" and opts.label(section.id):lower():sub(1, #query) == query
+            local entries = {}
+            for _, msg in ipairs(section.entries) do
+                local fits
+                if query ~= "" then
+                    fits = byName or msg.text:lower():find(query, 1, true) ~= nil
+                else
+                    fits = not opts.keys or opts.keys[msg.key]
+                end
+                if fits then entries[#entries + 1] = msg end
+            end
+            if #entries > 0 then
+                shown[#shown + 1] = { id = section.id, entries = entries }
+                count = count + #entries
+            end
+        end
+    end
+    return shown, count
+end
+
 --- What stands in grey brackets behind a phrase, or nil
 function Phrases.Tag(msg, styleLabel)
     if msg.band then return msg.band end

@@ -149,6 +149,38 @@ describe("Phrases", function()
       for i, msg in ipairs(sections[2].entries) do keys[i] = msg.key end
       assert.same({ "2", "1", "4", "3", "5" }, keys)
     end)
+    describe("Filter", function()
+      local names = { classic = "Classic", timeofday = "Time of day", fun = "Fun" }
+      local function label(id) return names[id] end
+      local function filter(opts)
+        opts.label = label
+        local shown, count = Phrases.Filter(Phrases.Sections({
+          { key = "1", text = "Hello all" }, { key = "2", text = "good evening", band = "evening" },
+          { key = "3", text = "hello from the clown", style = "fun" }, { key = "4", text = "fun times", style = "fun" }, { key = "5", text = "100% fun?" },
+        }), opts)
+        local keys = {}
+        for _, section in ipairs(shown) do for _, msg in ipairs(section.entries) do keys[#keys + 1] = msg.key end end
+        table.sort(keys)
+        assert.equals(#keys, count)
+        return table.concat(keys)
+      end
+      it("shows everything, one section or only the given keys", function()
+        assert.equals("12345", filter({}))
+        assert.equals("15", filter({ style = "classic" }))
+        assert.equals("2", filter({ style = "timeofday" }))
+        assert.equals("3", filter({ style = "fun", keys = { ["1"] = true, ["3"] = true } }))
+      end)
+      it("searches all phrases by text, whatever is selected", function()
+        assert.equals("13", filter({ query = " HELLO ", keys = {} }))
+        assert.equals("3", filter({ query = "hello", style = "fun" }))
+        assert.equals("5", filter({ query = "100%" }))
+        assert.equals("", filter({ query = "nope" }))
+      end)
+      it("searches by the start of a style name", function()
+        assert.equals("345", filter({ query = "fun" }))
+        assert.equals("2", filter({ query = "time of" }))
+      end)
+    end)
     it("tags a phrase with its style, role, faction or time", function()
       assert.is_nil(Phrases.Tag(HI, "Fun"))
       assert.equals("night", Phrases.Tag({ band = "night", style = "fun" }, "Fun"))
