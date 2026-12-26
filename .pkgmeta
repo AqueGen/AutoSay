@@ -22,9 +22,6 @@ externals:
   Libs/AceDB-3.0:
     url: https://repos.wowace.com/wow/ace3/trunk/AceDB-3.0
     tag: latest
-  Libs/AceDBOptions-3.0:
-    url: https://repos.wowace.com/wow/ace3/trunk/AceDBOptions-3.0
-    tag: latest
   Libs/AceEvent-3.0:
     url: https://repos.wowace.com/wow/ace3/trunk/AceEvent-3.0
     tag: latest
@@ -36,12 +33,6 @@ externals:
     tag: latest
   Libs/AceLocale-3.0:
     url: https://repos.wowace.com/wow/ace3/trunk/AceLocale-3.0
-    tag: latest
-  Libs/AceConfig-3.0:
-    url: https://repos.wowace.com/wow/ace3/trunk/AceConfig-3.0
-    tag: latest
-  Libs/AceGUI-3.0:
-    url: https://repos.wowace.com/wow/ace3/trunk/AceGUI-3.0
     tag: latest
   Libs/LibDataBroker-1.1:
     url: https://repos.wowace.com/wow/libdatabroker-1-1
@@ -61,6 +52,7 @@ ignore:
   - .busted
   - docs
   - CLAUDE.md
+  - DESIGN.md
   - CURSEFORGE.md
   - FEATURES_BACKLOG.md
   # The icon generator and its output belong to the store page, not to the game
