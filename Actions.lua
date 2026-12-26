@@ -5,7 +5,7 @@ local L = LibStub("AceLocale-3.0"):GetLocale(ADDON_NAME)
 
 --- Called after anything the settings window shows has changed
 function Addon:SettingsChanged()
-    LibStub("AceConfigRegistry-3.0"):NotifyChange("AutoSay")
+    AutoSay.Window.Refresh()
 end
 
 function Addon:SetSimulation(on)
@@ -72,4 +72,21 @@ function Addon:WarnMPlusTokens(text)
             return
         end
     end
+end
+
+--- Profiles to offer, sorted: { text, value }. withUsual adds Default and the profiles named
+--- after this character, realm and class; without it the profile in use is left out.
+function Addon:ProfileOptions(withUsual)
+    local db, names = self.db, {}
+    for _, name in ipairs(db:GetProfiles()) do names[name] = name end
+    if withUsual then
+        for _, name in ipairs({ "Default", db.keys.char, db.keys.realm }) do names[name] = name end
+        names[db.keys.class] = UnitClass("player")
+    else
+        names[db:GetCurrentProfile()] = nil
+    end
+    local options = {}
+    for value, text in pairs(names) do options[#options + 1] = { text = text, value = value } end
+    table.sort(options, function(a, b) return a.text < b.text end)
+    return options
 end

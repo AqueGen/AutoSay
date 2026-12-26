@@ -91,6 +91,20 @@ describe("Actions", function()
     assert.same({}, calls)
   end)
 
+  it("offers the usual profiles to switch to and the others to copy or delete", function()
+    _G.UnitClass = function() return "Paladin" end
+    Addon.db.keys = { char = "Ann - Draenor", realm = "Draenor", class = "PALADIN" }
+    function Addon.db.GetProfiles() return { "raid", "Default" } end
+    function Addon.db.GetCurrentProfile() return "Default" end
+    local function values(options)
+      local list = {}
+      for i, option in ipairs(options) do list[i] = option.value end
+      return list
+    end
+    assert.same({ "Ann - Draenor", "Default", "Draenor", "PALADIN", "raid" }, values(Addon:ProfileOptions(true)))
+    assert.same({ "raid" }, values(Addon:ProfileOptions(false)))
+  end)
+
   it("starts the simulated hour from the clock", function()
     Addon:SetRealTime(false)
     assert.equals(tonumber(os.date("%H")), Addon.testState.simulatedHour)

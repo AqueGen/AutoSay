@@ -1,6 +1,7 @@
 -- Copyright (c) 2026 AqueGen. All rights reserved. See LICENSE.
 local ADDON_NAME, AutoSay = ...
 local Addon = LibStub("AceAddon-3.0"):GetAddon(ADDON_NAME)
+local L = LibStub("AceLocale-3.0"):GetLocale(ADDON_NAME)
 
 -- Session log: what the addon did, in the order it did it, kept where a player can copy it
 -- out and paste it into a bug report. Debug printing answers "what is it doing right now" and
@@ -130,35 +131,82 @@ function Addon:LogText()
     return table.concat(lines, "\n")
 end
 
---- A copy window: one big edit box with the text already selected, since a chat window
---- cannot be copied out of and a 500-line log is not something anyone retypes.
-function Addon:ShowLogWindow()
-    local AceGUI = LibStub("AceGUI-3.0")
-    if self.logFrame then
-        self.logFrame:Release()
-        self.logFrame = nil
-    end
+local WIDTH, HEIGHT, TITLE_H, FOOTER_H, GUTTER = 700, 500, 30, 30, 14
+local frame
 
-    local frame = AceGUI:Create("Frame")
-    frame:SetTitle("AutoSay session log")
-    frame:SetStatusText("Ctrl+A, Ctrl+C to copy. The log keeps recording while this is open.")
-    frame:SetLayout("Fill")
-    frame:SetWidth(700)
-    frame:SetHeight(500)
-    frame:SetCallback("OnClose", function(widget)
-        AceGUI:Release(widget)
-        self.logFrame = nil
+local function BuildLogWindow()
+    local UI = LibStub("LibVelvet-1.0")
+    local T, PAD, GAP = UI.T, UI.PAD, UI.GAP
+    local f = CreateFrame("Frame", "AutoSayLogWindow", UIParent, "BackdropTemplate")
+    tinsert(UISpecialFrames, "AutoSayLogWindow")
+    f:Hide()
+    f:SetSize(WIDTH, HEIGHT)
+    f:SetPoint("CENTER")
+    f:SetFrameStrata("DIALOG")
+    f:SetToplevel(true)
+    f:SetClampedToScreen(true)
+    f:SetDontSavePosition(true)
+    f:SetMovable(true)
+    f:EnableMouse(true)
+    f:RegisterForDrag("LeftButton")
+    f:SetScript("OnDragStart", f.StartMoving)
+    f:SetScript("OnDragStop", f.StopMovingOrSizing)
+    f:SetBackdrop(UI.FLAT)
+    f:SetBackdropColor(unpack(T.bg))
+    f:SetBackdropBorderColor(unpack(T.control))
+
+    local title = f:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+    title:SetPoint("TOPLEFT", PAD, -9)
+    title:SetTextColor(unpack(T.title))
+    title:SetText(L["Log window title"])
+    local hint = f:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+    hint:SetPoint("LEFT", f, "BOTTOMLEFT", PAD, FOOTER_H / 2)
+    hint:SetTextColor(unpack(T.muted))
+    hint:SetText(L["Log window hint"])
+    local close = UI.Button(f, "X", 22)
+    close:SetPoint("TOPRIGHT", -4, -4)
+    close:SetScript("OnClick", function() f:Hide() end)
+
+    local well = CreateFrame("Frame", nil, f, "BackdropTemplate")
+    well:SetPoint("TOPLEFT", PAD, -TITLE_H - 4)
+    well:SetPoint("BOTTOMRIGHT", -PAD, FOOTER_H)
+    well:SetBackdrop(UI.FLAT)
+    well:SetBackdropColor(unpack(T.well))
+    well:SetBackdropBorderColor(unpack(T.border))
+    local scroll = UI.ScrollFrame(well)
+    scroll:SetPoint("TOPLEFT", GAP, -GAP)
+    scroll:SetPoint("BOTTOMRIGHT", -GUTTER - 4, GAP)
+
+    local edit = CreateFrame("EditBox", nil, scroll)
+    edit:SetMultiLine(true)
+    edit:SetAutoFocus(false)
+    edit:SetMaxLetters(0)
+    edit:SetFontObject("GameFontHighlightSmall")
+    edit:SetWidth(WIDTH - 2 * PAD - 2 * GAP - GUTTER)
+    edit:SetScript("OnEscapePressed", function() f:Hide() end)
+    edit:SetScript("OnTextChanged", function(self, typed)
+        if not typed then return end
+        self:SetText(f.text)
+        self:HighlightText()
     end)
+    scroll:SetScrollChild(edit)
+    well:EnableMouse(true)
+    well:SetScript("OnMouseDown", function()
+        edit:SetFocus()
+        edit:HighlightText()
+    end)
+    f.edit, f.scroll = edit, scroll
+    return f
+end
 
-    local box = AceGUI:Create("MultiLineEditBox")
-    box:SetLabel("")
-    box:DisableButton(true)
-    box:SetFullWidth(true)
-    box:SetFullHeight(true)
-    box:SetText(self:LogText())
-    box.editBox:HighlightText()
-    box.editBox:SetFocus()
-    frame:AddChild(box)
-
-    self.logFrame = frame
+--- The log in one box with the text already selected, since a chat window cannot be copied out of.
+function Addon:ShowLogWindow()
+    frame = frame or BuildLogWindow()
+    frame.text = self:LogText()
+    frame.edit:SetText(frame.text)
+    frame.scroll:SetVerticalScroll(0)
+    frame:Show()
+    frame:Raise()
+    frame.edit:SetFocus()
+    frame.edit:HighlightText()
 end

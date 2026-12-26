@@ -522,9 +522,8 @@ function Addon:InitMinimapIcon()
         icon = Addon.ICON,
         label = "AutoSay",
         OnClick = function()
-            local AceConfigDialog = LibStub("AceConfigDialog-3.0")
-            if AceConfigDialog.OpenFrames["AutoSay"] then
-                AceConfigDialog:Close("AutoSay")
+            if AutoSay.Window.IsOpen() then
+                AutoSay.Window.Close()
             else
                 Addon:OpenConfig()
             end
@@ -1211,41 +1210,9 @@ function Addon:BumpConfigView()
     self.configViewEpoch = (self.configViewEpoch or 0) + 1
 end
 
-function Addon:OpenConfig(onClose)
+function Addon:OpenConfig(onClose, page)
     self:BumpConfigView()
-    local AceConfigDialog = LibStub("AceConfigDialog-3.0")
-
-    -- Restore saved window status or set default size
-    local status = AceConfigDialog:GetStatusTable("AutoSay")
-    local saved = self.db.profile.configWindowStatus
-    if saved and saved.width then
-        status.width = saved.width
-        status.height = saved.height
-        status.top = saved.top
-        status.left = saved.left
-    elseif not status.width then
-        status.width = 1000
-        status.height = 900
-    end
-
-    AceConfigDialog:Open("AutoSay")
-
-    local frame = AceConfigDialog.OpenFrames["AutoSay"]
-    if frame then
-        self:SkinConfigWindow(frame)
-        frame:SetStatusText(L["Made in Ukraine"])
-        frame:SetCallback("OnRelease", function(widget)
-            local s = AceConfigDialog:GetStatusTable("AutoSay")
-            self.db.profile.configWindowStatus = {
-                width = s.width,
-                height = s.height,
-                top = s.top,
-                left = s.left,
-            }
-            self:UnskinConfigWindow(widget)
-            if onClose then onClose() end
-        end)
-    end
+    AutoSay.Window.Open(onClose, page)
 end
 
 -- True when nothing may go out on this channel right now: the toggle means "say nothing in

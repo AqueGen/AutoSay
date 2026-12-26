@@ -3,7 +3,10 @@ local ADDON_NAME = ...
 local Addon = LibStub("AceAddon-3.0"):GetAddon(ADDON_NAME)
 local L = LibStub("AceLocale-3.0"):GetLocale(ADDON_NAME)
 
-local WIDTH, PAD, GAP, BUTTON_H, BAR_H = 380, 10, 8, 22, 3
+local UI = LibStub("LibVelvet-1.0")
+local T, GAP, PAD = UI.T, UI.GAP, UI.PAD
+
+local WIDTH, BUTTON_H, BAR_H = 380, 22, 3
 
 local panel
 
@@ -41,7 +44,25 @@ local function OnUpdate(frame, elapsed)
     frame.seconds:SetText(math.ceil(left) .. "s")
 end
 
-local ROW_H, MAX_ROWS, SCROLLBAR_W, PIN_SIZE = 20, 10, 22, 16
+local ROW_H, MAX_ROWS, SCROLLBAR_W, PIN_SIZE = 20, 10, 16, 16
+
+local function Paint(f)
+    f:SetBackdrop(UI.FLAT)
+    f:SetBackdropColor(unpack(T.bg))
+    f:SetBackdropBorderColor(unpack(T.control))
+end
+
+local function NewText(parent, font, color)
+    local text = parent:CreateFontString(nil, "OVERLAY", font)
+    text:SetJustifyH("LEFT")
+    text:SetTextColor(unpack(color))
+    return text
+end
+
+local function SetEnabled(button, on)
+    button:SetEnabled(on)
+    button:SetAlpha(on and 1 or 0.45)
+end
 
 local function PinTooltip(owner, text)
     GameTooltip:SetOwner(owner, "ANCHOR_RIGHT")
@@ -56,18 +77,19 @@ local function ListRow(lf, i)
     row:SetHeight(ROW_H)
     row:SetPoint("TOPLEFT", 0, -(i - 1) * ROW_H)
     row:SetPoint("RIGHT", lf.content, "RIGHT")
-    row:SetHighlightTexture("Interface\\Buttons\\WHITE8X8")
-    row:GetHighlightTexture():SetVertexColor(1, 0.82, 0, 0.15)
+    local hover = row:CreateTexture(nil, "HIGHLIGHT")
+    hover:SetAllPoints()
+    hover:SetColorTexture(1, 1, 1, 0.08)
+    row:SetHighlightTexture(hover)
     row.pin = CreateFrame("Button", nil, row)
     row.pin:SetSize(PIN_SIZE, PIN_SIZE)
     row.pin:SetPoint("RIGHT", -2, 0)
     row.pin:SetNormalAtlas("auctionhouse-icon-favorite-off")
     row.pin:SetHighlightAtlas("auctionhouse-icon-favorite")
     row.pin:SetScript("OnLeave", GameTooltip_Hide)
-    row.label = row:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+    row.label = NewText(row, "GameFontHighlight", T.text)
     row.label:SetPoint("LEFT", 4, 0)
     row.label:SetPoint("RIGHT", row.pin, "LEFT", -4, 0)
-    row.label:SetJustifyH("LEFT")
     row.label:SetWordWrap(false)
     lf.rows[i] = row
     return row
@@ -128,8 +150,7 @@ local PIN_PAD = 20
 local function PinButton(f, i)
     local button = f.pinButtons[i]
     if button then return button end
-    button = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
-    button:SetHeight(BUTTON_H)
+    button = UI.Button(f, "", 60)
     button:GetFontString():SetWordWrap(false)
     button:SetScript("OnEnter", function(self)
         if self:GetFontString():IsTruncated() then PinTooltip(self, self.fullText) end
@@ -174,10 +195,8 @@ local function BuildList(f)
     lf:SetWidth(WIDTH)
     lf:SetClampedToScreen(true)
     lf:EnableMouse(true)
-    lf:SetBackdrop(f:GetBackdrop())
-    lf:SetBackdropColor(f:GetBackdropColor())
-    lf:SetBackdropBorderColor(f:GetBackdropBorderColor())
-    lf.scroll = CreateFrame("ScrollFrame", "AutoSayConfirmListScroll", lf, "UIPanelScrollFrameTemplate")
+    Paint(lf)
+    lf.scroll = UI.ScrollFrame(lf)
     lf.scroll:SetPoint("TOPLEFT", PAD, -PAD)
     lf.scroll:SetPoint("BOTTOMRIGHT", -(PAD + SCROLLBAR_W), PAD)
     lf.content = CreateFrame("Frame", nil, lf.scroll)
@@ -201,59 +220,49 @@ local function Build()
         self:StopMovingOrSizing()
         SavePoint(self)
     end)
-    f:SetBackdrop({
-        bgFile = "Interface\\Buttons\\WHITE8X8",
-        edgeFile = "Interface\\Buttons\\WHITE8X8",
-        edgeSize = 1,
-    })
-    f:SetBackdropColor(0.063, 0.075, 0.09, 0.99)
-    f:SetBackdropBorderColor(0.18, 0.20, 0.235, 1)
+    Paint(f)
 
-    f.close = CreateFrame("Button", nil, f, "UIPanelCloseButton")
-    f.close:SetPoint("TOPRIGHT", 2, 2)
+    f.close = UI.Button(f, "X", 20)
+    f.close:SetHeight(20)
+    f.close:SetPoint("TOPRIGHT", -5, -5)
     f.close:SetScript("OnClick", function() Addon:ConfirmDismiss() end)
 
-    f.header = f:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+    f.header = NewText(f, "GameFontHighlightSmall", T.muted)
     f.header:SetPoint("TOPLEFT", PAD, -PAD)
     f.header:SetPoint("TOPRIGHT", f, "TOPRIGHT", -(PAD + 24), -PAD)
-    f.header:SetJustifyH("LEFT")
 
-    f.text = f:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+    f.text = NewText(f, "GameFontHighlight", T.text)
     f.text:SetPoint("TOPLEFT", f.header, "BOTTOMLEFT", 0, -GAP)
     f.text:SetWidth(WIDTH - 2 * PAD)
-    f.text:SetJustifyH("LEFT")
     f.text:SetWordWrap(true)
 
     f.bar = CreateFrame("StatusBar", nil, f)
     f.bar:SetStatusBarTexture("Interface\\Buttons\\WHITE8X8")
-    f.bar:SetStatusBarColor(1, 0.82, 0, 0.8)
+    f.bar:SetStatusBarColor(unpack(T.trackFill))
+    local track = f.bar:CreateTexture(nil, "BACKGROUND")
+    track:SetAllPoints()
+    track:SetColorTexture(unpack(T.track))
     f.bar:SetMinMaxValues(0, 1)
     f.bar:SetHeight(BAR_H)
     f.bar:SetPoint("BOTTOMLEFT", PAD, PAD)
     f.bar:SetPoint("BOTTOMRIGHT", -PAD, PAD)
 
-    f.send = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
-    f.send:SetSize(100, BUTTON_H)
+    f.send = UI.Button(f, L["Confirm send"], 100, true)
     f.send:SetPoint("BOTTOMLEFT", f.bar, "TOPLEFT", 0, GAP)
-    f.send:SetText(L["Confirm send"])
     f.send:SetScript("OnClick", function() Addon:ConfirmSend() end)
 
-    f.another = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
-    f.another:SetSize(100, BUTTON_H)
+    f.another = UI.Button(f, L["Confirm another"], 100)
     f.another:SetPoint("LEFT", f.send, "RIGHT", GAP, 0)
-    f.another:SetText(L["Confirm another"])
     f.another:SetScript("OnClick", function() Addon:ConfirmReroll() end)
 
-    f.list = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
-    f.list:SetSize(70, BUTTON_H)
+    f.list = UI.Button(f, L["Confirm list"], 70)
     f.list:SetPoint("LEFT", f.another, "RIGHT", GAP, 0)
-    f.list:SetText(L["Confirm list"])
     f.list:SetScript("OnClick", function() ToggleList(f) end)
     f.listFrame = BuildList(f)
     f.pinButtons = {}
 
-    f.seconds = f:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
-    f.seconds:SetPoint("BOTTOMRIGHT", f.bar, "TOPRIGHT", 0, GAP)
+    f.seconds = NewText(f, "GameFontHighlightSmall", T.muted)
+    f.seconds:SetPoint("BOTTOMRIGHT", f.bar, "TOPRIGHT", 0, GAP + 5)
 
     f.sinceTick = 0
     f:SetScript("OnUpdate", OnUpdate)
@@ -268,8 +277,8 @@ function Addon:ShowConfirmPanel(item, keepList)
     local color = self.ChannelColor[item.channel] or "|cFF00CCFF"
     panel.header:SetText(color .. "[" .. item.channel .. "]|r " .. (item.label or ""))
     panel.text:SetText(item.text)
-    panel.another:SetEnabled(self.confirm:CanReroll())
-    panel.list:SetEnabled(self.confirm:CanList())
+    SetEnabled(panel.another, self.confirm:CanReroll())
+    SetEnabled(panel.list, self.confirm:CanList())
     local pinsH = LayoutPins(panel, item)
     panel:SetHeight(PAD + panel.header:GetStringHeight() + GAP + panel.text:GetStringHeight()
         + pinsH + GAP + BUTTON_H + GAP + BAR_H + PAD)

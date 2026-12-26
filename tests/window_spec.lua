@@ -1,0 +1,247 @@
+-- Copyright (c) 2026 AqueGen. All rights reserved. See LICENSE.
+local game = require("tests.game")
+
+describe("Settings window", function()
+  local Addon, W, p
+
+  before_each(function()
+    local ns
+    Addon, ns = game.Load()
+    W, p = ns.Window, Addon.db.profile
+    for _, chat in ipairs(ns.Channels) do p[chat.key].enabled = true end
+  end)
+
+  local function pageKeys()
+    local keys = {}
+    for key in pairs(W.pages) do keys[#keys + 1] = key end
+    table.sort(keys)
+    return keys
+  end
+
+  local function redraw() _G.AutoSayWindow:Fire("OnUpdate") end
+
+  it("draws every page, with and without its chat", function()
+    p.testMode, p.confirm.enabled = true, true
+    Addon:OpenConfig()
+    for _, key in ipairs(pageKeys()) do W.ShowPage(key) end
+    for _, key in ipairs({ "party", "raid", "instance", "guild", "mythicplus" }) do p[key].enabled = false end
+    p.testMode, p.confirm.enabled = false, false
+    for _, key in ipairs(pageKeys()) do W.ShowPage(key) end
+  end)
+
+  it("goes to Quick setup when the page shown leaves the menu", function()
+    Addon:OpenConfig(nil, "guildGreetings")
+    local before = #game.Shown("CheckButton")
+    assert.is_true(before > 10)
+    p.guild.enabled = false
+    W.Refresh()
+    redraw()
+    assert.has_error(function() game.Button("Guild") end)
+    assert.is_not_nil(game.Button("Show other lines"))
+  end)
+
+  it("has a control for every setting", function()
+    function Addon.LogSnapshot() end
+    p.testMode, p.confirm.enabled = true, true
+    for _, key in ipairs({ "party", "raid", "instance" }) do p[key].onSelfJoin, p[key].onOthersJoin = true, true end
+
+    local PHRASES = { "^%w+%.enabled%u", "^%w+%.custom%u", "^confirm%.pins" }
+    local function flat(value, path, out)
+      for _, pattern in ipairs(PHRASES) do if path:find(pattern) then return out end end
+      if type(value) ~= "table" then
+        out[path] = value
+        return out
+      end
+      for key, item in pairs(value) do flat(item, path == "" and tostring(key) or path .. "." .. tostring(key), out) end
+      return out
+    end
+
+    local touched = {}
+    local function watch(action)
+      local before = flat(p, "", {})
+      action()
+      local after = flat(p, "", {})
+      for path, value in pairs(before) do if after[path] ~= value then touched[path] = true end end
+      for path, value in pairs(after) do if before[path] ~= value then touched[path] = true end end
+    end
+
+    Addon:OpenConfig()
+    for _, key in ipairs(pageKeys()) do
+      W.ShowPage(key)
+      for _, check in ipairs(game.Shown("CheckButton")) do
+        if check.set and check:IsVisible() and check:IsEnabled() then
+          watch(function() check:Press() end)
+          redraw()
+          W.ShowPage(key)
+          check:Press()
+          redraw()
+          W.ShowPage(key)
+        end
+      end
+      for _, frame in ipairs(game.Shown("Frame")) do
+        if frame.onChange and frame.min then
+          watch(function() frame:SetValue(frame.value == frame.max and frame.min or frame.max) end)
+        end
+      end
+    end
+
+    local unknown = {
+      greetingSidesMigrated = true, instanceMigrated = true, masterSwitchesMigrated = true, retiredPhrasesMigrated = true, ["mythicplus.keyLevelMigrated"] = true,
+      ["guild.onMemberLogin"] = true, ["guild.memberLoginCooldown"] = true,
+    }
+    local missing = {}
+    for path in pairs(flat(p, "", {})) do
+      if not touched[path] and not unknown[path] then missing[#missing + 1] = path end
+    end
+    table.sort(missing)
+    assert.same({}, missing)
+  end)
+
+  describe("closing", function()
+    local closed
+    local function onClosed() closed = closed + 1 end
+    before_each(function() closed = 0 end)
+
+    it("tells the caller once, a frame later", function()
+      Addon:OpenConfig(onClosed)
+      W.Close()
+      assert.equals(0, closed)
+      game.Tick()
+      assert.equals(1, closed)
+      Addon:OpenConfig()
+      W.Close()
+      game.Tick()
+      assert.equals(1, closed)
+    end)
+
+    it("does not count the interface being hidden with Alt+Z", function()
+      Addon:OpenConfig(onClosed)
+      _G.AutoSayWindow:Fire("OnHide")
+      game.Tick()
+      assert.equals(0, closed)
+      W.Close()
+      game.Tick()
+      assert.equals(1, closed)
+    end)
+
+    it("works for a window that was open before the news", function()
+      Addon:OpenConfig()
+      Addon:OpenConfig(onClosed)
+      Addon:OpenConfig()
+      W.Close()
+      game.Tick()
+      assert.equals(1, closed)
+    end)
+  end)
+
+  it("comes back to the news after its settings button", function()
+    Addon:ShowNews()
+    local news = _G.AutoSayWhatsNew
+    news.pages[1].check:Press()
+    assert.is_true(p.confirm.enabled)
+    news.next:Press()
+    news.open:Press()
+    assert.is_true(W.IsOpen())
+    assert.is_false(news:IsShown())
+    W.Close()
+    game.Tick()
+    assert.is_true(news:IsShown())
+    assert.equals(2, news.index)
+  end)
+
+  it("opens and closes from the minimap button", function()
+    game.launcher.OnClick()
+    assert.is_true(W.IsOpen())
+    game.launcher.OnClick()
+    assert.is_false(W.IsOpen())
+  end)
+
+  it("hides and shows the minimap button at once", function()
+    Addon:SetMinimapShown(false)
+    assert.is_false(game.minimap)
+    Addon:SetMinimapShown(true)
+    assert.is_true(game.minimap)
+  end)
+
+  it("keeps the saved size of older versions when it moves and when the place is reset", function()
+    p.configWindowStatus = { width = 947, height = 700, top = 640, left = 20 }
+    Addon:OpenConfig()
+    local frame = _G.AutoSayWindow
+    assert.same({ "TOPLEFT", _G.UIParent, "BOTTOMLEFT", 20, 640 }, frame.points[1])
+    frame.top, frame.left = 333, 44
+    frame:Fire("OnDragStop")
+    assert.same({ width = 947, height = 700, top = 333, left = 44 }, p.configWindowStatus)
+    W.ResetPosition()
+    assert.same({ width = 947, height = 700 }, p.configWindowStatus)
+    assert.same({ "CENTER" }, frame.points[1])
+  end)
+
+  it("asks before a main style replaces the phrases", function()
+    Addon:OpenConfig(nil, "style")
+    local applied
+    function Addon.ApplyStyleBundle(_, style) applied = style end
+    for _, frame in ipairs(game.frames) do
+      if frame.onSelect and frame:IsVisible() then assert.is_false(frame.onSelect("fun")) end
+    end
+    assert.is_nil(applied)
+    game.Button("Cancel"):Press()
+    assert.is_nil(applied)
+    assert.is_nil(p.mainStyle)
+  end)
+
+  describe("a phrase list", function()
+    local function row(text)
+      for _, check in ipairs(game.Shown("CheckButton")) do
+        if check.text and check.text.text:find(text, 1, true) then return check end
+      end
+    end
+    local function input(hint)
+      for _, box in ipairs(game.Shown("EditBox")) do if box.hint.text == hint then return box end end
+    end
+
+    it("keeps an unticked phrase in place until the page is opened again", function()
+      Addon:OpenConfig(nil, "greetingsSelf")
+      local count = #game.Shown("CheckButton")
+      local first = game.Shown("CheckButton")[1]
+      local text = first.text.text
+      first:Press()
+      redraw()
+      assert.is_false(row(text).state)
+      assert.equals(count, #game.Shown("CheckButton"))
+      W.ShowPage("goodbyes")
+      W.ShowPage("greetingsSelf")
+      assert.is_nil(row(text))
+    end)
+
+    it("searches the whole list and keeps the text of the search", function()
+      Addon:OpenConfig(nil, "greetingsSelf")
+      local search = input("Search")
+      search.text = "zzzz"
+      search:Fire("OnTextChanged", true)
+      redraw()
+      assert.equals(0, #game.Shown("CheckButton"))
+      W.ShowPage("goodbyes")
+      assert.equals("", search.text)
+      W.ShowPage("greetingsSelf")
+      assert.equals("zzzz", search.text)
+    end)
+
+    it("adds an own line, refuses a long one and deletes", function()
+      Addon:OpenConfig(nil, "greetingsSelf")
+      local own = input("Write your own line")
+      own:SetText(("x"):rep(256))
+      game.Button("Add"):Press()
+      redraw()
+      assert.same({}, p.party.customGreetings)
+      own:SetText("  my hello ")
+      game.Button("Add"):Press()
+      redraw()
+      assert.equals("my hello", p.party.customGreetings[1].text)
+      assert.equals("my hello", p.raid.customGreetings[1].text)
+      assert.equals("", own.text)
+      game.Button("Delete"):Press()
+      redraw()
+      assert.same({}, p.party.customGreetings)
+    end)
+  end)
+end)
