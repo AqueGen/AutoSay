@@ -103,7 +103,7 @@ function Addon:PreviewLines(again)
     end
 
     if asks and (leave or logout) then notes[#notes + 1] = L["Preview ask note"] end
-    if p.social.rolePhrases and self:GetPlayerRoleOrTest() == "NONE" then notes[#notes + 1] = L["Preview role note"] end
+    if #lines > 0 and p.social.rolePhrases and self:GetPlayerRoleOrTest() == "NONE" then notes[#notes + 1] = L["Preview role note"] end
     if #lines == 0 and #notes == 0 then notes[1] = L["Preview nothing note"] end
     return lines, notes
 end

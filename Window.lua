@@ -102,6 +102,7 @@ function W.Text(text, x, y, width, color, font)
     font = font or "GameFontHighlightSmall"
     local fs = W.Get(font .. textCount, function() return W.NewText(layer, font, T.text) end)
     W.Put(fs, x, y)
+    fs:SetJustifyH("LEFT")
     fs:SetWidth(width or 0)
     fs:SetSpacing(2)
     fs:SetWordWrap(width ~= nil)
@@ -370,6 +371,7 @@ local function draw()
     end
     UI.CloseDropdown(content)
     drawMenu()
+    layer:SetAllPoints()
     wipe(used)
     boxCount, textCount, W.y = 0, 0, 0
     W.pages[current].draw()
@@ -452,7 +454,6 @@ local function build()
     content:SetSize(CONTENT_W, 1)
     scroll:SetScrollChild(content)
     layer = CreateFrame("Frame", nil, content)
-    layer:SetAllPoints()
     layer:SetFrameLevel(content:GetFrameLevel() + 3)
 
     buildDialog()

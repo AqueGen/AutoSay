@@ -20,4 +20,16 @@ describe("Libraries", function()
     end
     assert.same({}, found)
   end)
+
+  it("come from the packager or from this repository", function()
+    local externals, committed, missing = read(".pkgmeta"), read(".gitignore"), {}
+    for _, file in ipairs(game.Toc()) do
+      local name = file:match("^Libs/([^/]+)/")
+      if name and not externals:find("  Libs/" .. name .. ":", 1, true) then
+        local copy = committed:find("!Libs/" .. name .. "/", 1, true) and io.open(file)
+        if copy then copy:close() else missing[#missing + 1] = name end
+      end
+    end
+    assert.same({}, missing)
+  end)
 end)

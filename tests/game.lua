@@ -55,6 +55,8 @@ function Frame:GetWidth() return self.width end
 function Frame:GetHeight() return self.height end
 function Frame:GetTop() return self.top or 500 end
 function Frame:GetLeft() return self.left or 100 end
+function Frame:GetRight() return self:GetLeft() + self.width end
+function Frame:GetBottom() return self:GetTop() - self.height end
 function Frame:GetFrameLevel() return 1 end
 function Frame:GetEffectiveScale() return 1 end
 function Frame:GetVerticalScroll() return 0 end
@@ -62,6 +64,8 @@ function Frame:GetVerticalScrollRange() return 0 end
 function Frame:GetParent() return self.parent end
 function Frame:ClearAllPoints() self.points = {} end
 function Frame:SetPoint(...) self.points[#self.points + 1] = { ... } end
+function Frame:SetAllPoints() self.points = { { "ALL" } } end
+function Frame:SetJustifyH(side) self.justify = side end
 function Frame:CreateFontString() return newFrame("FontString", self) end
 function Frame:CreateTexture() return newFrame("Texture", self) end
 function Frame:GetNormalTexture()
@@ -102,18 +106,18 @@ local function fakeDB(_, _, defaults)
   function db:SetProfile(name)
     self.profiles[name] = self.profiles[name] or copy(defaults.profile)
     self.current, self.profile = name, self.profiles[name]
-    game.Addon:OnProfileSwitched()
+    game.Addon:OnProfileSwitched("OnProfileChanged", self, name)
   end
   function db:DeleteProfile(name) self.profiles[name] = nil end
   function db:CopyProfile(name)
     self.profiles[self.current] = copy(self.profiles[name])
     self.profile = self.profiles[self.current]
-    game.Addon:OnProfileSwitched()
+    game.Addon:OnProfileSwitched("OnProfileCopied", self, name)
   end
   function db:ResetProfile()
     self.profiles[self.current] = copy(defaults.profile)
     self.profile = self.profiles[self.current]
-    game.Addon:OnProfileSwitched()
+    game.Addon:OnProfileSwitched("OnProfileReset", self)
   end
   return db
 end

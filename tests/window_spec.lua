@@ -40,6 +40,50 @@ describe("Settings window", function()
     assert.is_not_nil(game.Button("Show other lines"))
   end)
 
+  it("draws texts left again after the centred heads of the Group page", function()
+    Addon:OpenConfig(nil, "group")
+    W.ShowPage("general")
+    for _, text in ipairs(game.Shown("FontString")) do assert.not_equals("CENTER", text.justify, text.text) end
+  end)
+
+  it("anchors the text layer again with every draw", function()
+    Addon:OpenConfig()
+    local layer = W.Text("", 0, 0).parent
+    layer.points = {}
+    W.Refresh()
+    redraw()
+    assert.same({ { "ALL" } }, layer.points)
+  end)
+
+  it("anchors the rows of the Ask list again with every fill", function()
+    Addon:TestConfirmPanel()
+    local panel = _G.AutoSayConfirmPanel
+    panel.list:Press()
+    local row = panel.listFrame.rows[1]
+    assert.equals(2, #row.points)
+    row.points = {}
+    panel.list:Press()
+    panel.list:Press()
+    assert.equals(2, #row.points)
+  end)
+
+  it("explains both simulated roles in visible text", function()
+    p.testMode = true
+    Addon:OpenConfig(nil, "testMode")
+    local seen = {}
+    for _, text in ipairs(game.Shown("FontString")) do seen[text.text] = true end
+    local L = _G.LibStub("AceLocale-3.0"):GetLocale("AutoSay")
+    assert.is_true(seen[L["Simulate role desc"]])
+    assert.is_true(seen[L["Simulate assigned role desc"]])
+  end)
+
+  it("takes a profile reset for a reset, not for a switch", function()
+    local ran = false
+    function Addon.RunProfileMigrations() ran = true end
+    Addon:ResetToDefaults()
+    assert.is_false(ran)
+  end)
+
   it("has a control for every setting", function()
     function Addon.LogSnapshot() end
     p.testMode, p.confirm.enabled = true, true

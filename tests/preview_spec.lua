@@ -151,6 +151,8 @@ describe("Preview", function()
     p.enabled = true
     for _, key in ipairs({ "party", "raid", "instance" }) do p[key].enabled = false end
     assert.same({ {}, { "Preview nothing note" } }, { Addon:PreviewLines() })
+    p.social.rolePhrases, role = true, "NONE"
+    assert.same({ {}, { "Preview nothing note" } }, { Addon:PreviewLines() })
   end)
 
   it("keeps a pick while it can still go out and changes it on demand", function()

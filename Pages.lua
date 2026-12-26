@@ -510,6 +510,7 @@ W.AddPage("testMode", {
         W.Dropdown("simRole", PAD + 190, W.y, 140, { { text = L["Leader"], value = "leader" }, { text = L["Joined"], value = "joined" } }, state.mythicPlusRole,
             function(value) state.mythicPlusRole = value end)
         W.y = W.y + 22 + GAP
+        W.Note(L["Simulate role desc"])
         W.Buttons({
             { "simFlow", L["Simulate M+ Flow"], simulate("TestMythicPlusFlow"), { tip = L["Simulate M+ flow desc"] } },
             { "simStart", L["Simulate Key Start"], simulate("TestKeyStart"), { tip = L["Simulate key start desc"] } },
@@ -522,6 +523,7 @@ W.AddPage("testMode", {
         W.Dropdown("simAssigned", PAD + 190, W.y, 140, { { text = L["Tank"], value = "TANK" }, { text = L["Healer"], value = "HEALER" }, { text = L["DPS"], value = "DAMAGER" } },
             state.simulatedRole, function(value) state.simulatedRole = value end)
         W.y = W.y + 22 + GAP
+        W.Note(L["Simulate assigned role desc"])
         W.Check("realTime", L["Use real time"], state.simulatedHour == nil, function(on)
             Addon:SetRealTime(on)
             W.Refresh()
