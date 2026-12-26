@@ -6,4 +6,6 @@ _G.strsplit = _G.strsplit or function(sep, s)
   for part in string.gmatch(s, "([^" .. sep .. "]+)") do out[#out + 1] = part end
   return unpack(out)
 end
+_G.date = _G.date or os.date
+_G.time = _G.time or os.time
 return true

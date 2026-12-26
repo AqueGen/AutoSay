@@ -83,12 +83,12 @@ Install via your preferred addon manager:
 
 ## Configuration Guide
 
-Open settings with `/as`. The pages are listed on the left of the window. Each phrase list shows only the selected phrases at first; press **All phrases** to see and tick the rest, **Selected only** to go back.
+Open settings with `/as`. The pages are listed on the left of the window. Each phrase list shows only the selected phrases at first; press **All** to see and tick the rest. The search field and the style list look through every phrase of the page.
 
 ### Quick setup
-- **Channels** - Turn Party, Raid, Instance, Guild and Mythic+ on or off, and skip LFR and battlegrounds
-- **Style** - Pick a main style, see which styles are mixed in (**Change styles** opens the Style page), and switch role-based and time-of-day phrases on or off
-- **Ask before sending** - Every message waits in a small panel first, with its own timeout
+- **Where to talk** - Turn Party, Mythic+, Raid, Instance and Guild on or off, and skip LFR and battlegrounds
+- **How to talk** - See the style in use (**Change** opens the Style page), switch role-based and time-of-day phrases on or off, and let every message wait in a small panel first (**Ask before sending**)
+- **What people will see** - Example lines from your own settings, one per moment. **Show other lines** picks new ones. Nothing is sent
 
 ### Group
 The Group page holds every switch in one grid: a row per moment (**Greet when I join**, **Name the group when I join**, **Greet when someone joins**, **Only if leader**, **Name whoever joined**, **Send goodbye on leave**, **Send goodbye when the run ends**, **On reconnect**) and a column for Party, Raid and Instance (an instance group is rejoined through the queue, so **On reconnect** has no Instance cell).
@@ -103,19 +103,19 @@ Shown while the Guild channel is on.
 Shown while the Mythic+ channel is on. Messages go to party chat. The Mythic+ page holds the switches: announce your key when the group is full or when the key starts, the key level, dungeon names in your client language, and a message when the key is timed or depleted. The pages under it are the phrase lists - **Group ready**, **Timed run**, **Depleted run**.
 
 ### Style
-One tick per style turns its whole set of phrases on or off across every channel. A gold name is partly on, with the count beside it.
+Pick a main style to replace the selected phrases, or tick styles one by one: a tick turns the whole set of phrases on or off in every chat. A dash means the style is partly on, with the count beside it.
 
 ### Behaviour
 - **Timing** - Message delay, cooldown, human typing delay and lowercase first letter
 - **Limits** - Hourly message budget, per-person cooldown and social listening
 - **Guild** - Congratulate guild achievements and welcome new guild members
-- **Advanced** - Minimap icon, Simulation switch, window size reset and Reset to Defaults
+- **Advanced** - Minimap icon, Simulation switch, window position reset and Reset to defaults
 
 ### Simulation
 Shown while Simulation is on (Behaviour page or `/as testmode`). Buttons fake joins, leaves, reconnects, guild logins and Mythic+ runs without sending anything, and the Debug section holds the debug log and the session log.
 
 ### Profiles
-Save different configurations and pick one per character.
+Save different configurations and pick one per character. **Copy from** puts the settings of another profile into the one in use, **Reset** returns it to the defaults, and **Delete** removes one that is not in use. All three ask first.
 
 ## Built-in Messages
 
@@ -167,9 +167,11 @@ Save different configurations and pick one per character.
 
 ## Dependencies (Bundled)
 
-- Ace3 Framework (AceAddon, AceDB, AceConfig, AceConsole, AceEvent, AceTimer, AceHook, AceLocale, AceGUI)
+- Ace3 Framework (AceAddon, AceDB, AceConsole, AceEvent, AceTimer, AceHook, AceLocale)
 - LibStub
 - CallbackHandler
+- LibDataBroker and LibDBIcon
+- LibVelvet
 
 ## Contributing
 

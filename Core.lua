@@ -522,9 +522,8 @@ function Addon:InitMinimapIcon()
         icon = Addon.ICON,
         label = "AutoSay",
         OnClick = function()
-            local AceConfigDialog = LibStub("AceConfigDialog-3.0")
-            if AceConfigDialog.OpenFrames["AutoSay"] then
-                AceConfigDialog:Close("AutoSay")
+            if AutoSay.Window.IsOpen() then
+                AutoSay.Window.Close()
             else
                 Addon:OpenConfig()
             end
@@ -682,6 +681,7 @@ end
 function Addon:OnProfileSwitched(event, _, sourceName)
     self:ConfirmDismiss()
     self:BumpConfigView()
+    AutoSay.Window.Say()
     -- Rotation is per pool, not per profile: without this, phrases spent under the profile
     -- you left stay spent under the one you arrived at
     if self.humanizer then self.humanizer.rounds = {} end
@@ -699,7 +699,7 @@ function Addon:OnProfileSwitched(event, _, sourceName)
         -- retired" - and the tables came from the source, so the source's history is the
         -- right one to read.
         self:MigrateRetiredPhrases(sourceName)
-        LibStub("AceConfigRegistry-3.0"):NotifyChange("AutoSay")
+        self:SettingsChanged()
         return
     end
     if event == "OnProfileReset" then
@@ -709,7 +709,7 @@ function Addon:OnProfileSwitched(event, _, sourceName)
     else
         self:RunProfileMigrations()
     end
-    LibStub("AceConfigRegistry-3.0"):NotifyChange("AutoSay") -- the open panel shows the old profile
+    self:SettingsChanged() -- the open panel shows the old profile
 end
 
 function Addon:RunProfileMigrations()
@@ -1211,41 +1211,9 @@ function Addon:BumpConfigView()
     self.configViewEpoch = (self.configViewEpoch or 0) + 1
 end
 
-function Addon:OpenConfig(onClose)
+function Addon:OpenConfig(onClose, page)
     self:BumpConfigView()
-    local AceConfigDialog = LibStub("AceConfigDialog-3.0")
-
-    -- Restore saved window status or set default size
-    local status = AceConfigDialog:GetStatusTable("AutoSay")
-    local saved = self.db.profile.configWindowStatus
-    if saved and saved.width then
-        status.width = saved.width
-        status.height = saved.height
-        status.top = saved.top
-        status.left = saved.left
-    elseif not status.width then
-        status.width = 1000
-        status.height = 900
-    end
-
-    AceConfigDialog:Open("AutoSay")
-
-    local frame = AceConfigDialog.OpenFrames["AutoSay"]
-    if frame then
-        self:SkinConfigWindow(frame)
-        frame:SetStatusText(L["Made in Ukraine"])
-        frame:SetCallback("OnRelease", function(widget)
-            local s = AceConfigDialog:GetStatusTable("AutoSay")
-            self.db.profile.configWindowStatus = {
-                width = s.width,
-                height = s.height,
-                top = s.top,
-                left = s.left,
-            }
-            self:UnskinConfigWindow(widget)
-            if onClose then onClose() end
-        end)
-    end
+    AutoSay.Window.Open(onClose, page)
 end
 
 -- True when nothing may go out on this channel right now: the toggle means "say nothing in
@@ -1599,7 +1567,7 @@ end
 function Addon:SetConfirmEnabled(on)
     self.db.profile.confirm.enabled = on
     if not on then self:ConfirmDismiss() end
-    LibStub("AceConfigRegistry-3.0"):NotifyChange("AutoSay")
+    self:SettingsChanged()
 end
 
 function Addon:IsConfirmPinned(template)
@@ -1907,7 +1875,7 @@ function Addon:ApplyStyleBundle(style, replace, state)
     end
 
     self:BumpConfigView()
-    LibStub("AceConfigRegistry-3.0"):NotifyChange("AutoSay")
+    self:SettingsChanged()
     local doneKey = state and "Style bundle applied" or "Style bundle removed"
     self:Print(L[doneKey] .. ": |cFFFFFF00" .. L["Style " .. style] .. "|r")
 end
