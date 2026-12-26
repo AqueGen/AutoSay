@@ -40,7 +40,7 @@ WoW addon: automatic greetings, goodbyes, and reconnect messages for party, raid
 
 - Read `DESIGN.md` before a change in a window.
 - The Blizzard AddOns tab holds only a button that opens the window.
-- The `onClosed` callback of `AutoSay.Window.Open` runs one frame after a real close. Alt+Z also fires `OnHide`, but the window then still counts as shown.
+- The `onClosed` callback of `AutoSay.Window.Open` runs one frame after a real close. Hiding only the parent also fires `OnHide`, but the window then still counts as shown. Alt+Z is a real close: the game runs `CloseAllWindows` first.
 - A setting needs a control: `tests/window_spec.lua` fails when a new saved value has none.
 
 ## WoW Addon Rules

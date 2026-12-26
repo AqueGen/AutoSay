@@ -514,7 +514,7 @@ function W.Close()
     if frame then frame:Hide() end
 end
 
---- closed runs once, a frame after the window is really closed. Alt+Z only hides it.
+--- closed runs once, a frame after the window is really closed, not when only its parent is hidden.
 function W.Open(closed, page)
     if not frame then build() end
     onClosed = closed or onClosed
