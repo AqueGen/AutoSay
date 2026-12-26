@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.14.0](https://github.com/AqueGen/AutoSay/compare/v1.13.1...v1.14.0) (2026-12-26)
+
+
+### Features
+
+* new settings window with search and example lines ([#58](https://github.com/AqueGen/AutoSay/issues/58)) ([45d10c8](https://github.com/AqueGen/AutoSay/commit/45d10c83ad968861536477278390a66e24d4e481))
+
 ## [1.13.1](https://github.com/AqueGen/AutoSay/compare/v1.13.0...v1.13.1) (2026-12-02)
 
 
