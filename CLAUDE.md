@@ -3,15 +3,19 @@
 WoW addon: automatic greetings, goodbyes, and reconnect messages for party, raid, and guild chat.
 
 ## Architecture
-- **Framework**: Ace3 (AceAddon, AceEvent, AceTimer, AceHook, AceDB, AceConfig, AceGUI)
+- **Framework**: Ace3 (AceAddon, AceEvent, AceTimer, AceHook, AceDB, AceConsole, AceLocale). No AceConfig and no AceGUI
 - **Slash command**: `/autosay`
 - **SavedVariables**: `AutoSayDB`
-- **Settings UI**: AceConfig dialog (ESC → AddOns → AutoSay)
+- **Settings UI**: own window on LibVelvet-1.0 (`/as`, or the button in ESC > Options > AddOns > AutoSay)
 
 ## Key Files
 - `Core.lua` — Main logic: event handling, message sending, cooldowns, queue, hooks
-- `Config/` - AceConfig UI definition: `Kit.lua` shared helpers, one file per tree page (Quick setup, Style, Behaviour, Group, Guild, M+, Test), `Options.lua` the root table plus the Blizzard stub. The Group page holds the trigger grid (a column per channel); its list pages show one tick per phrase that writes to party, raid and instance alike, and one shared list of own lines. The db layout stays per channel (`db.profile.party/raid/instance`), so a row reads ticked when every channel has it and shows the mixed tick when only some do
-- `Skin.lua` - Slate and gold skin for the settings window
+- `Window.lua` - The settings window: frame, menu, dialog and the parts a page is drawn with (`W.Check`, `W.Slider`, `W.Dropdown`...). A page is a draw function; the window draws it again on the next frame after `W.Refresh()`, and widgets are kept by key, so an input keeps its focus
+- `Pages.lua` - Every page except the phrase lists, and the button in the game settings
+- `PhraseList.lua` - A list page: own lines, search, style filter, one tick per phrase that writes to party, raid and instance alike. The db layout stays per channel (`db.profile.party/raid/instance`), so a row reads ticked when every channel has it and shows a dash when only some do
+- `Phrases.lua` - The rules behind the lists (pools, ticks, own lines, search, style counts); WoW-free, busted-tested
+- `Actions.lua` - What the settings do beyond one saved value (Simulation, reset, main style, profiles list)
+- `Preview.lua` - The example lines on Quick setup. Reads the settings and the phrase pools; never touches the budget, the cooldowns or the phrase history
 - `Events.lua` — WoW event registration and dispatch
 - `Messages.lua` — Built-in message databases (greetings, goodbyes, reconnects)
 - `Confirm.lua` - Ask-before-sending model (one pending line, re-roll, pick from a list, timeout); WoW-free, busted-tested
@@ -34,8 +38,10 @@ WoW addon: automatic greetings, goodbyes, and reconnect messages for party, raid
 
 ## UI Conventions
 
-- The Blizzard AddOns tab holds a **button that opens the standalone window**, not the option tree. Two AceConfig tables exist for this: `AutoSay` is the real tree, `AutoSay-Blizzard` is the stub that `AddToBlizOptions` gets. Registering the real tree in both places squeezes every phrase matrix into a panel too narrow for it.
-- The settings window is skinned only while it is open and restored when AceGUI releases it, because AceGUI widgets are pooled and shared by every Ace addon.
+- Read `DESIGN.md` before a change in a window.
+- The Blizzard AddOns tab holds only a button that opens the window.
+- The `onClosed` callback of `AutoSay.Window.Open` runs one frame after a real close. Alt+Z also fires `OnHide`, but the window then still counts as shown.
+- A setting needs a control: `tests/window_spec.lua` fails when a new saved value has none.
 
 ## WoW Addon Rules
 
@@ -60,7 +66,8 @@ Releases are driven by [release-please](https://github.com/googleapis/release-pl
 ## Testing
 
 - Headless: `busted` from repo root (Lua 5.1). Core modules SocialGate.lua /
-  Humanizer.lua are WoW-free; specs in `tests/*_spec.lua`. CI runs on push.
+  Humanizer.lua are WoW-free; specs in `tests/*_spec.lua`. `tests/game.lua` loads the whole
+  addon over fake frames for the window specs. CI runs on push.
 - On the Windows dev box busted lives in a WSL Lua 5.1 env (hererocks), so run:
   `MSYS_NO_PATHCONV=1 wsl bash -lc 'cd "/mnt/g/Games/World of Warcraft/_retail_/Interface/AddOns/AutoSay" && ~/luaenv/bin/busted'`
 - In-game smoke: `/as testmode`, then `/as test`, `/as test grats`,
