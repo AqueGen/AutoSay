@@ -104,6 +104,10 @@ function Addon:PreviewLines(again)
 
     if asks and (leave or logout) then notes[#notes + 1] = L["Preview ask note"] end
     if #lines > 0 and p.social.rolePhrases and self:GetPlayerRoleOrTest() == "NONE" then notes[#notes + 1] = L["Preview role note"] end
-    if #lines == 0 and #notes == 0 then notes[1] = L["Preview nothing note"] end
+    if #lines == 0 and #notes == 0 then
+        if mplus.enabled and not p.party.enabled then notes[1] = L["Preview party off note"] end
+        if p.guild.enabled then notes[#notes + 1] = L["Preview guild off note"] end
+        table.insert(notes, 1, #notes == 0 and L["Preview nothing note"] or L["Preview nothing yet"])
+    end
     return lines, notes
 end

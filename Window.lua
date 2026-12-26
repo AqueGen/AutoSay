@@ -10,10 +10,12 @@ local TITLE_H, FOOTER_H, MENU_W, NAV_H = 30, 30, 146, 25
 local GUTTER = 14
 local CONTENT_W = WIDTH - MENU_W - PAD - GUTTER - 6
 local DIALOG_W = 400
+local OFF_ALPHA = 0.6
+local OFF = { T.muted[1], T.muted[2], T.muted[3], OFF_ALPHA }
 
 --- The settings window. A page draws itself from the top on every refresh with the parts below;
 --- widgets are kept by key, so an input keeps its focus while the page around it changes.
-local W = { CONTENT_W = CONTENT_W, INNER_W = CONTENT_W - 2 * PAD, pages = {}, y = 0 }
+local W = { CONTENT_W = CONTENT_W, INNER_W = CONTENT_W - 2 * PAD, OFF = OFF, pages = {}, y = 0 }
 AutoSay.Window = W
 
 local frame, scroll, content, layer, dialog
@@ -107,7 +109,8 @@ function W.Text(text, x, y, width, color, font)
     fs:SetSpacing(2)
     fs:SetWordWrap(width ~= nil)
     fs:SetText(text)
-    fs:SetTextColor(unpack(color or T.text))
+    color = color or T.text
+    fs:SetTextColor(color[1], color[2], color[3], color[4] or 1)
     return fs
 end
 
@@ -182,10 +185,12 @@ function W.SetCheck(check, label, state, set, off, width)
     check:SetEnabled(not off)
     paintMixed(check, state)
     check.dash:SetAlpha(off and 0.45 or 1)
+    check:SetAlpha(off and OFF_ALPHA or 1)
     check.text:SetWidth(0)
     check.text:SetText(label)
     if width then check.text:SetWidth(width) end
     check.text:SetWordWrap(width ~= nil)
+    check.text:SetSpacing(2)
     check.text:SetTextColor(unpack(off and T.muted or T.text))
     local shown = label ~= "" and (width or check.text:GetStringWidth()) + GAP or 0
     check:SetHitRectInsets(-2, -shown - 2, -3, -3)
@@ -216,8 +221,8 @@ end
 function W.Slider(key, label, value, min, max, step, format, set, opts)
     opts = opts or {}
     local slider = W.Get("slider:" .. key, function(parent) return UI.Slider(parent, 220) end)
-    local name = W.Text(label, PAD, W.y + 5, nil, opts.off and T.muted or T.text)
-    local shown = W.Text(format:format(value), PAD + 190 + 220 + GAP, W.y + 5, nil, opts.off and T.muted or T.text)
+    local name = W.Text(label, PAD, W.y + 5, nil, opts.off and OFF or T.text)
+    local shown = W.Text(format:format(value), PAD + 190 + 220 + GAP, W.y + 5, nil, opts.off and OFF or T.text)
     slider.onChange = nil
     slider:Setup(min, max, step)
     slider:SetValue(value, true)
@@ -273,10 +278,9 @@ end
 -- Footer message and question
 ---------------------------------------------------------------------------
 
-function W.Say(text, warn)
+function W.Say(text)
     if not frame then return end
     frame.message:SetText(text or "")
-    frame.message:SetTextColor(unpack(warn and T.tick or T.text))
 end
 
 --- Escape hides every frame named in UISpecialFrames at once, so only one of the two is there
@@ -383,6 +387,7 @@ local function draw()
     dirty = false
     if not isShown(current) then
         current = "general"
+        W.Say()
         scroll:SetVerticalScroll(0)
     end
     UI.CloseDropdown(content)

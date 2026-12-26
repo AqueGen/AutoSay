@@ -109,7 +109,7 @@ Pick a main style to replace the selected phrases, or tick styles one by one: a 
 - **Timing** - Message delay, cooldown, human typing delay and lowercase first letter
 - **Limits** - Hourly message budget, per-person cooldown and social listening
 - **Guild** - Congratulate guild achievements and welcome new guild members
-- **Advanced** - Minimap icon, Simulation switch, window position reset and Reset to Defaults
+- **Advanced** - Minimap icon, Simulation switch, window position reset and Reset to defaults
 
 ### Simulation
 Shown while Simulation is on (Behaviour page or `/as testmode`). Buttons fake joins, leaves, reconnects, guild logins and Mythic+ runs without sending anything, and the Debug section holds the debug log and the session log.

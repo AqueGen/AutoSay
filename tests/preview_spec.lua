@@ -150,9 +150,16 @@ describe("Preview", function()
     assert.same({ {}, { "Preview off note" } }, { Addon:PreviewLines() })
     p.enabled = true
     for _, key in ipairs({ "party", "raid", "instance" }) do p[key].enabled = false end
+    p.mythicplus.enabled = false
     assert.same({ {}, { "Preview nothing note" } }, { Addon:PreviewLines() })
     p.social.rolePhrases, role = true, "NONE"
     assert.same({ {}, { "Preview nothing note" } }, { Addon:PreviewLines() })
+  end)
+
+  it("names what is missing when a ticked chat still cannot talk", function()
+    for _, key in ipairs({ "party", "raid", "instance" }) do p[key].enabled = false end
+    p.guild.enabled, p.guild.onSelfJoin, p.guild.sendGoodbye = true, false, false
+    assert.same({ {}, { "Preview nothing yet", "Preview party off note", "Preview guild off note" } }, { Addon:PreviewLines() })
   end)
 
   it("keeps a pick while it can still go out and changes it on demand", function()

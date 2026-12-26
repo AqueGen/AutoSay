@@ -81,7 +81,7 @@ local function ListRow(lf, i)
     row:SetHighlightTexture(hover)
     row.pin = CreateFrame("Button", nil, row)
     row.pin:SetSize(PIN_SIZE, PIN_SIZE)
-    row.pin:SetPoint("RIGHT", -2, 0)
+    row.pin:SetPoint("RIGHT", -2, 1)
     row.pin:SetNormalAtlas("auctionhouse-icon-favorite-off")
     row.pin:SetHighlightAtlas("auctionhouse-icon-favorite")
     row.pin:SetScript("OnLeave", GameTooltip_Hide)
@@ -128,7 +128,7 @@ local function FillList(f, lf, item)
     end
     for i = #entries + 1, #lf.rows do lf.rows[i]:Hide() end
     lf.content:SetHeight(math.max(1, #entries * ROW_H))
-    lf:SetHeight(math.min(#entries, MAX_ROWS) * ROW_H + 2 * PAD)
+    lf:SetHeight(math.max(math.min(#entries, MAX_ROWS) * ROW_H + 2 * PAD, f:GetHeight()))
     PlaceList(f, lf)
 end
 
@@ -235,6 +235,7 @@ local function Build()
     f.text:SetPoint("TOPLEFT", f.header, "BOTTOMLEFT", 0, -GAP)
     f.text:SetWidth(WIDTH - 2 * PAD)
     f.text:SetWordWrap(true)
+    f.text:SetSpacing(3)
 
     f.bar = CreateFrame("StatusBar", nil, f)
     f.bar:SetStatusBarTexture("Interface\\Buttons\\WHITE8X8")
@@ -275,7 +276,7 @@ end
 function Addon:ShowConfirmPanel(item, keepList)
     panel = panel or Build()
     local color = self.ChannelColor[item.channel] or "|cFF00CCFF"
-    panel.header:SetText(color .. "[" .. item.channel .. "]|r " .. (item.label or ""))
+    panel.header:SetText(color .. "[" .. L[item.channel] .. "]|r " .. (item.label or ""))
     panel.text:SetText(item.text)
     SetEnabled(panel.another, self.confirm:CanReroll())
     SetEnabled(panel.list, self.confirm:CanList())

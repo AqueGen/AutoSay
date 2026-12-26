@@ -132,6 +132,19 @@ function Phrases.OffChannels(profile, channelKeys)
     return off
 end
 
+--- Why no line of the list can go out: "addon", "chats" with the chats that are off, "trigger",
+--- or nil when at least one chat can send
+function Phrases.WhyOff(profile, list)
+    for _, key in ipairs(list.channels) do
+        if Phrases.Active(profile, { key = "probe", text = "probe" }, key, list.kind) then return nil end
+    end
+    if not profile.enabled then return "addon" end
+    local chats = Phrases.IsMPlus(list.kind) and { "mythicplus", "party" } or list.channels
+    local off = Phrases.OffChannels(profile, chats)
+    if #off == #chats or (Phrases.IsMPlus(list.kind) and #off > 0) then return "chats", off end
+    return "trigger"
+end
+
 --- Chats whose trigger is on while nothing of the list is ticked for them
 function Phrases.EmptyChannels(profile, list, pool)
     local empty = {}

@@ -65,6 +65,8 @@ function Frame:GetParent() return self.parent end
 function Frame:ClearAllPoints() self.points = {} end
 function Frame:SetPoint(...) self.points[#self.points + 1] = { ... } end
 function Frame:SetAllPoints() self.points = { { "ALL" } } end
+function Frame:SetTextColor(...) self.color = { ... } end
+function Frame:SetAlpha(alpha) self.alpha = alpha end
 function Frame:SetFrameStrata(strata) self.strata = strata end
 function Frame:HasFocus() return self.focus end
 function Frame:SetFocus() self.focus = true end

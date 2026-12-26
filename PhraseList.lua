@@ -44,6 +44,11 @@ end
 ---------------------------------------------------------------------------
 
 local function drawOwn(def)
+    -- Belongs to this visit of the page, a text about the input the player is looking at
+    local function problem(text)
+        def.problem, def.problemEpoch = text, Addon.configViewEpoch
+        W.Refresh()
+    end
     local p, list = Addon.db.profile, def.list
     local texts = Phrases.OwnTexts(p, list)
     local asks = p.confirm.enabled
@@ -54,13 +59,12 @@ local function drawOwn(def)
     for i, text in ipairs(texts) do
         local off = not Phrases.RowActive(p, list, { key = "custom", text = text })
         local check = W.CheckAt("own" .. i, text, left, W.y + 2, Phrases.OwnState(p, list, text), function(on)
-            if not Phrases.SetOwn(Addon.db.profile, list, text, on) then W.Say(L["Own lines full"], true) end
-            W.Refresh()
+            problem(not Phrases.SetOwn(Addon.db.profile, list, text, on) and L["Own lines full"] or nil)
         end, { off = off, width = W.CONTENT_W - left - 18 - GAP - 70 - PAD })
         if asks then star("own" .. i, PAD, W.y + 3, text) end
         W.Button("own" .. i, L["Delete"], W.CONTENT_W - PAD, W.y, function()
             Phrases.DeleteOwn(Addon.db.profile, list, text)
-            W.Refresh()
+            problem()
         end, { right = true })
         local height = math.max(18, math.ceil(check.text:GetStringHeight()))
         check.text:ClearAllPoints()
@@ -73,14 +77,13 @@ local function drawOwn(def)
         local function add(text)
             text = text:match("^%s*(.-)%s*$")
             if text == "" then return end
-            if #text > Phrases.MAX_BYTES then return W.Say(L["Message is too long (max 255 characters)"], true) end
-            if not Phrases.SetOwn(Addon.db.profile, list, text, true) then return W.Say(L["Own lines full"], true) end
+            if #text > Phrases.MAX_BYTES then return problem(L["Message is too long (max 255 characters)"]) end
+            if not Phrases.SetOwn(Addon.db.profile, list, text, true) then return problem(L["Own lines full"]) end
             if not Phrases.IsMPlus(list.kind) then Addon:WarnMPlusTokens(text) end
             input:SetText("")
-            W.Say()
-            W.Refresh()
+            problem()
         end
-        input = W.Input("own", PAD, W.y, W.INNER_W - 70 - GAP, L["Own line hint"], add)
+        input = W.Input("own", PAD, W.y, W.INNER_W - 70 - GAP, L["Own line hint"], add, function() if def.problem then problem() end end)
         if input.page ~= def.key then
             input.page = def.key
             input:SetText("")
@@ -88,6 +91,7 @@ local function drawOwn(def)
         W.Button("ownAdd", L["Add"], W.CONTENT_W - PAD, W.y, function() add(input:GetText()) end, { right = true, width = 70 })
         W.y = W.y + 22 + GAP
     end
+    if def.problem and def.problemEpoch == Addon.configViewEpoch then W.Note(def.problem, T.tick) end
     if def.hint then W.Note(def.hint) end
     W.EndBox()
 end
@@ -96,8 +100,10 @@ end
 -- Ready-made phrases
 ---------------------------------------------------------------------------
 
+-- Returns true for a line that cannot go out now
 local function phraseRow(def, index, msg, tag)
     local p, list = Addon.db.profile, def.list
+    local off = not Phrases.RowActive(p, list, msg)
     local asks = p.confirm.enabled
     local left = PAD + (asks and STAR + 6 or 0)
     local label = tag and ("%s  |cFF888888[%s]|r"):format(msg.text, tag) or msg.text
@@ -105,8 +111,16 @@ local function phraseRow(def, index, msg, tag)
     W.CheckAt("row" .. index, label, left, W.y, Phrases.RowState(p, list, msg), function(on)
         Phrases.SetRows(Addon.db.profile, list, { msg }, on)
         W.Refresh()
-    end, { off = not Phrases.RowActive(p, list, msg) })
+    end, { off = off })
     W.y = W.y + ROW_H
+    return off
+end
+
+local function whyOff(def)
+    local why, chats = Phrases.WhyOff(Addon.db.profile, def.list)
+    if why == "addon" then return L["List addon off"] end
+    if why == "chats" then return L["Channel off notice"]:format(W.ChatNames(chats)) end
+    if why == "trigger" then return L["List trigger off"]:format(def.trigger, W.pages[W.pages[def.key].parent].title) end
 end
 
 local function selectedKeys(def)
@@ -137,6 +151,8 @@ local function drawPhrases(def)
 
     W.Box(L["Ready-made phrases"], searching and L["Found N of M"]:format(count, #def.pool)
         or L["Selected N of M"]:format(Phrases.CountTicked(p, list, def.pool), #def.pool))
+    local why = whyOff(def)
+    if why then W.Note(why, T.tick) end
     local empty = Phrases.EmptyChannels(p, list, def.pool)
     if #empty > 0 then W.Note(L["Nothing selected notice"]:format(W.ChatNames(empty)), T.tick) end
 
@@ -167,7 +183,7 @@ local function drawPhrases(def)
     W.Put(view, W.CONTENT_W - PAD - 146, W.y)
     W.y = W.y + 22 + GAP + 2
 
-    local index = 0
+    local index, anyOff = 0, false
     for _, section in ipairs(shown) do
         if sectioned then
             W.y = W.y + 4
@@ -187,7 +203,8 @@ local function drawPhrases(def)
         end
         for _, msg in ipairs(section.entries) do
             index = index + 1
-            phraseRow(def, index, msg, Phrases.Tag(msg, not sectioned and msg.style and W.StyleLabel(msg.style) or nil))
+            local off = phraseRow(def, index, msg, Phrases.Tag(msg, not sectioned and msg.style and W.StyleLabel(msg.style) or nil))
+            anyOff = anyOff or off
         end
     end
     if count == 0 then
@@ -195,11 +212,12 @@ local function drawPhrases(def)
     else
         W.y = W.y + 4
     end
-    if not Phrases.IsMPlus(list.kind) then W.Note(L["Tag navigation note"]) end
+    if anyOff and not why then W.Note(L["Tag navigation note"]) end
     W.EndBox()
 end
 
---- A page with own lines and a phrase list. def: key, list, pool, ownNote, hint, top (draws above)
+--- A page with own lines and a phrase list. def: list, pool, trigger (the switch that
+--- lets the list talk), ownNote, hint, top (draws above)
 function W.AddListPage(key, page, def)
     def.key, def.query, def.all = key, "", false
     page.draw = function()

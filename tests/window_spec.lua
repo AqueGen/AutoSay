@@ -46,6 +46,58 @@ describe("Settings window", function()
     for _, text in ipairs(game.Shown("FontString")) do assert.not_equals("CENTER", text.justify, text.text) end
   end)
 
+  local function text(part)
+    for _, item in ipairs(game.Shown("FontString")) do if item.text:find(part, 1, true) then return item end end
+  end
+
+  it("clears the result in the footer with the page and with the profile", function()
+    Addon:OpenConfig(nil, "profiles")
+    W.Say("done")
+    Addon.db:SetProfile("Raid")
+    assert.is_nil(text("done"))
+    W.Say("done")
+    W.ShowPage("style")
+    assert.is_nil(text("done"))
+  end)
+
+  it("says above a grey list why nothing can go out", function()
+    local NOTE = "Grey lines cannot go out"
+    p.social.rolePhrases, p.social.timeOfDay = false, false
+    Addon:OpenConfig(nil, "goodbyes")
+    assert.is_nil(text("Switched off on"))
+    assert.is_not_nil(text(NOTE))
+    p.raid.enabled = false
+    W.ShowPage("goodbyes")
+    assert.is_nil(text("Switched off on"))
+    p.party.enabled, p.instance.enabled = false, false
+    W.ShowPage("goodbyes")
+    assert.is_not_nil(text("Switched off on the Quick setup page: Party, Raid, Instance."))
+    assert.is_nil(text(NOTE))
+    W.ShowPage("timedRun")
+    assert.is_not_nil(text("Switched off on the Quick setup page: Party."))
+    p.guild.onSelfJoin = false
+    W.ShowPage("guildGreetings")
+    assert.is_not_nil(text("On login is off on the Guild page"))
+    p.enabled = false
+    W.ShowPage("guildGreetings")
+    assert.is_not_nil(text("the addon is switched off"))
+  end)
+
+  it("leaves the grey note out while no listed line is grey", function()
+    p.social.rolePhrases, p.social.timeOfDay = true, true
+    Addon:OpenConfig(nil, "goodbyes")
+    assert.is_nil(text("Grey lines cannot go out"))
+  end)
+
+  it("dims a row of the Group page only when none of its boxes can work", function()
+    p.party.onOthersJoin, p.raid.onOthersJoin, p.instance.onOthersJoin = false, false, false
+    Addon:OpenConfig(nil, "group")
+    assert.same(W.OFF, text("Name whoever joined").color)
+    p.raid.onOthersJoin = true
+    W.ShowPage("group")
+    assert.not_same(W.OFF, text("Name whoever joined").color)
+  end)
+
   it("anchors the text layer again with every draw", function()
     Addon:OpenConfig()
     local layer = W.Text("", 0, 0).parent
@@ -144,7 +196,7 @@ describe("Settings window", function()
   describe("a question", function()
     before_each(function()
       Addon:OpenConfig(nil, "social")
-      game.Button("Reset to Defaults"):Press()
+      game.Button("Reset to defaults"):Press()
     end)
 
     it("takes the first Escape as Cancel, the second closes the window", function()
@@ -163,7 +215,7 @@ describe("Settings window", function()
       game.Escape()
       assert.is_false(W.IsOpen())
       Addon:OpenConfig(nil, "social")
-      game.Button("Reset to Defaults"):Press()
+      game.Button("Reset to defaults"):Press()
       W.Close()
       Addon:OpenConfig()
       game.Escape()
@@ -332,6 +384,11 @@ describe("Settings window", function()
       game.Button("Add"):Press()
       redraw()
       assert.same({}, p.party.customGreetings)
+      assert.equals(256, #own.text)
+      assert.is_not_nil(text("Message is too long"))
+      own:Fire("OnTextChanged", true)
+      redraw()
+      assert.is_nil(text("Message is too long"))
       own:SetText("  my hello ")
       game.Button("Add"):Press()
       redraw()

@@ -83,7 +83,7 @@ local function drawPreview()
         W.y = W.y + 2
         W.Note(L["Preview sample note"])
     end
-    for _, note in ipairs(notes) do W.Note(note, T.text) end
+    for _, note in ipairs(notes) do W.Note(note, note == L["Preview ask note"] and T.tick or T.text) end
     W.EndBox()
 end
 
@@ -291,35 +291,37 @@ W.AddPage("group", { title = L["Group"], draw = function()
     W.y = W.y + (#Phrases.OffChannels(p, GROUP) > 0 and 32 or 20)
     for _, row in ipairs(GRID) do
         local name, label, tip, parent = unpack(row)
-        W.Text(label, parent and PAD + 18 or PAD, W.y + 4, nil, T.text)
+        local anyOn = false
         for i, key in ipairs(GROUP) do
             local cellTip = type(tip) == "table" and tip[key] or type(tip) == "string" and tip
             if cellTip then
                 local settings = p[key]
+                local off = Phrases.ChannelIsOff(p, key) or (parent ~= nil and not settings[parent])
+                anyOn = anyOn or not off
                 W.CheckAt("group." .. name .. "." .. key, "", columnX(i) + (COLUMN_W - 18) / 2, W.y, settings[name] and true or false, function(on)
                     profile()[key][name] = on
                     W.Refresh()
                 end, {
-                    title = W.ChatNames({ key }) .. ": " .. label, tip = cellTip,
-                    off = Phrases.ChannelIsOff(p, key) or (parent ~= nil and not settings[parent]),
+                    title = W.ChatNames({ key }) .. ": " .. label, tip = cellTip, off = off,
                 })
             end
         end
+        W.Text(label, parent and PAD + 18 or PAD, W.y + 4, nil, anyOn and T.text or W.OFF)
         W.y = W.y + 26
     end
     W.EndBox()
 end })
 
-local function groupList(key, title, enabledKey, pool, channels, ownNote)
+local function groupList(key, title, enabledKey, pool, channels, trigger, ownNote)
     W.AddListPage(key, { title = title, parent = "group" }, {
-        list = Phrases.NewList(channels, enabledKey), pool = pool, ownNote = ownNote,
+        list = Phrases.NewList(channels, enabledKey), pool = pool, trigger = trigger, ownNote = ownNote,
     })
 end
 
-groupList("greetingsSelf", L["When I join"], "enabledGreetingsSelf", AutoSay.Greetings, GROUP, L["Own lines shared note"])
-groupList("greetingsOthers", L["When someone joins"], "enabledGreetingsOthers", AutoSay.Greetings, GROUP, L["Own lines shared note"])
-groupList("goodbyes", L["Goodbyes"], "enabledGoodbyes", AutoSay.Goodbyes, GROUP)
-groupList("reconnects", L["Reconnects"], "enabledReconnects", AutoSay.Reconnects, { "party", "raid" })
+groupList("greetingsSelf", L["When I join"], "enabledGreetingsSelf", AutoSay.Greetings, GROUP, L["Greet when I join"], L["Own lines shared note"])
+groupList("greetingsOthers", L["When someone joins"], "enabledGreetingsOthers", AutoSay.Greetings, GROUP, L["Greet when someone joins"], L["Own lines shared note"])
+groupList("goodbyes", L["Goodbyes"], "enabledGoodbyes", AutoSay.Goodbyes, GROUP, L["Send goodbye on leave"])
+groupList("reconnects", L["Reconnects"], "enabledReconnects", AutoSay.Reconnects, { "party", "raid" }, L["On reconnect"])
 
 ---------------------------------------------------------------------------
 -- Guild
@@ -346,10 +348,10 @@ W.AddPage("guild", {
     end),
 })
 W.AddListPage("guildGreetings", { title = L["Greetings"], parent = "guild" }, {
-    list = Phrases.NewList({ "guild" }, "enabledGreetingsSelf"), pool = AutoSay.Greetings, top = inBox(L["When to talk"], guildLogin),
+    list = Phrases.NewList({ "guild" }, "enabledGreetingsSelf"), pool = AutoSay.Greetings, trigger = L["On login"], top = inBox(L["When to talk"], guildLogin),
 })
 W.AddListPage("guildGoodbyes", { title = L["Goodbyes"], parent = "guild" }, {
-    list = Phrases.NewList({ "guild" }, "enabledGoodbyes"), pool = AutoSay.Goodbyes, top = inBox(L["When to talk"], guildLogout),
+    list = Phrases.NewList({ "guild" }, "enabledGoodbyes"), pool = AutoSay.Goodbyes, trigger = L["On logout"], top = inBox(L["When to talk"], guildLogout),
 })
 
 ---------------------------------------------------------------------------
@@ -385,15 +387,15 @@ W.AddPage("mythicplus", {
     end,
 })
 
-local function keyList(key, title, enabledKey, pool, hint)
+local function keyList(key, title, enabledKey, pool, trigger, hint)
     W.AddListPage(key, { title = title, parent = "mythicplus" }, {
-        list = Phrases.NewList({ "mythicplus" }, enabledKey), pool = pool, hint = hint,
+        list = Phrases.NewList({ "mythicplus" }, enabledKey), pool = pool, trigger = trigger, hint = hint,
     })
 end
 
-keyList("groupReady", L["Group Ready"], "enabledKeyAnnounce", AutoSay.KeyAnnounce, L["Placeholder hint"])
-keyList("timedRun", L["Timed run"], "enabledCompletionTimed", AutoSay.CompletionTimed, L["Completion placeholder hint"])
-keyList("depletedRun", L["Depleted run"], "enabledCompletionDepleted", AutoSay.CompletionDepleted, L["Completion placeholder hint"])
+keyList("groupReady", L["Group Ready"], "enabledKeyAnnounce", AutoSay.KeyAnnounce, L["Announce when group is full"], L["Placeholder hint"])
+keyList("timedRun", L["Timed run"], "enabledCompletionTimed", AutoSay.CompletionTimed, L["Send message when timed"], L["Completion placeholder hint"])
+keyList("depletedRun", L["Depleted run"], "enabledCompletionDepleted", AutoSay.CompletionDepleted, L["Send message when depleted"], L["Completion placeholder hint"])
 
 ---------------------------------------------------------------------------
 -- Profiles
@@ -451,7 +453,7 @@ W.AddPage("profiles", { title = L["Profiles"], draw = function()
         end, { off = none, placeholder = none and L["No other profile"] or L["Choose a profile"] })
     end)
     profileRow(L["Profile reset"], L["Profile reset note"], function(x)
-        W.Button("resetProfile", L["Reset profile"], x, W.y, function()
+        W.Button("resetProfile", L["Reset to Defaults"], x, W.y, function()
             db:ResetProfile()
             W.Say(L["Profile was reset"])
         end)
@@ -487,7 +489,9 @@ W.AddPage("testMode", {
     shown = function() return profile().testMode end,
     draw = function()
         local state = Addon.testState
-        W.Note(L["Test mode description"], T.muted, 2)
+        W.Box(L["Test Mode"])
+        W.Note(L["Test mode description"])
+        W.EndBox()
         local noGroup = not state.simulatedGroupType
         W.Box(L["Party"] .. " / " .. L["Raid"])
         W.Buttons({
