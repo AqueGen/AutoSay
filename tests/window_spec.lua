@@ -141,6 +141,61 @@ describe("Settings window", function()
     assert.same({}, missing)
   end)
 
+  describe("a question", function()
+    before_each(function()
+      Addon:OpenConfig(nil, "social")
+      game.Button("Reset to Defaults"):Press()
+    end)
+
+    it("takes the first Escape as Cancel, the second closes the window", function()
+      local reset = false
+      function Addon.ResetToDefaults() reset = true end
+      game.Escape()
+      assert.is_true(W.IsOpen())
+      assert.has_error(function() game.Button("Cancel") end)
+      assert.is_false(reset)
+      game.Escape()
+      assert.is_false(W.IsOpen())
+    end)
+
+    it("leaves Escape to the window after Cancel and after the window was closed with it", function()
+      game.Button("Cancel"):Press()
+      game.Escape()
+      assert.is_false(W.IsOpen())
+      Addon:OpenConfig(nil, "social")
+      game.Button("Reset to Defaults"):Press()
+      W.Close()
+      Addon:OpenConfig()
+      game.Escape()
+      assert.is_false(W.IsOpen())
+    end)
+
+    it("stays through Alt+Z", function()
+      _G.AutoSayQuestion:Fire("OnHide")
+      game.Escape()
+      assert.is_true(W.IsOpen())
+    end)
+
+    it("takes the focus from an input under it", function()
+      game.Button("Cancel"):Press()
+      W.ShowPage("profiles")
+      local input = game.Shown("EditBox")[1]
+      input:SetFocus()
+      W.Ask({ title = "", text = "", yes = "", accept = function() end })
+      assert.is_false(input:HasFocus())
+    end)
+  end)
+
+  it("stays below the panel that waits for a click", function()
+    Addon:OpenConfig()
+    Addon:ShowNews()
+    Addon.LogText = function() return "" end
+    Addon:ShowLogWindow()
+    Addon:TestConfirmPanel()
+    assert.equals("DIALOG", _G.AutoSayConfirmPanel.strata)
+    for _, name in ipairs({ "AutoSayWindow", "AutoSayWhatsNew", "AutoSayLogWindow" }) do assert.equals("HIGH", _G[name].strata) end
+  end)
+
   describe("closing", function()
     local closed
     local function onClosed() closed = closed + 1 end

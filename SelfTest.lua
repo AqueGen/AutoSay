@@ -485,8 +485,6 @@ function Addon:RunSelfTest()
     end
 
     self:Print(format("Self-test: %d/%d passed", passed, total))
-    self:Print("|cFFFFCC00Still needs eyes:|r the Style tab layout and its colours, "
-        .. "the greyed-out rows and columns, and the Social sliders sharing a row.")
 end
 
 -- The Group Finder's activity list is server data. Nothing asks for it until the Premade

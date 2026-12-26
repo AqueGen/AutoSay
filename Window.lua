@@ -279,8 +279,19 @@ function W.Say(text, warn)
     frame.message:SetTextColor(unpack(warn and T.tick or T.text))
 end
 
+--- Escape hides every frame named in UISpecialFrames at once, so only one of the two is there
+local function escapeCloses(name)
+    for i, listed in ipairs(UISpecialFrames) do
+        if listed == "AutoSayWindow" or listed == "AutoSayQuestion" then
+            UISpecialFrames[i] = name
+            return
+        end
+    end
+end
+
 local function closeDialog()
     dialog:Hide()
+    escapeCloses("AutoSayWindow")
 end
 
 --- ask: title, text, yes (button text), accept
@@ -292,11 +303,15 @@ function W.Ask(ask)
     dialog.yes:SetWidth(math.max(80, math.ceil(dialog.yes.label:GetStringWidth()) + 24))
     dialog.box:SetHeight(44 + math.ceil(dialog.text:GetStringHeight()) + 2 * GAP + 22 + PAD)
     UI.CloseDropdown(content)
+    for _, widget in pairs(cache) do
+        if widget.hint and widget:HasFocus() then widget:ClearFocus() end
+    end
     dialog:Show()
+    escapeCloses("AutoSayQuestion")
 end
 
 local function buildDialog()
-    dialog = CreateFrame("Frame", nil, frame)
+    dialog = CreateFrame("Frame", "AutoSayQuestion", frame)
     dialog:SetAllPoints()
     dialog:SetFrameLevel(frame:GetFrameLevel() + 50)
     dialog:EnableMouse(true)
@@ -332,6 +347,7 @@ local function buildDialog()
         dialog.accept()
     end)
     dialog:Hide()
+    dialog:SetScript("OnHide", function() if not dialog:IsShown() then closeDialog() end end)
 end
 
 ---------------------------------------------------------------------------
@@ -402,7 +418,7 @@ local function build()
     frame = CreateFrame("Frame", "AutoSayWindow", UIParent, "BackdropTemplate")
     frame:Hide()
     frame:SetSize(WIDTH, HEIGHT)
-    frame:SetFrameStrata("DIALOG")
+    frame:SetFrameStrata("HIGH")
     frame:SetToplevel(true)
     frame:SetClampedToScreen(true)
     frame:SetDontSavePosition(true)

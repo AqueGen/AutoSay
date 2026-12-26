@@ -65,6 +65,10 @@ function Frame:GetParent() return self.parent end
 function Frame:ClearAllPoints() self.points = {} end
 function Frame:SetPoint(...) self.points[#self.points + 1] = { ... } end
 function Frame:SetAllPoints() self.points = { { "ALL" } } end
+function Frame:SetFrameStrata(strata) self.strata = strata end
+function Frame:HasFocus() return self.focus end
+function Frame:SetFocus() self.focus = true end
+function Frame:ClearFocus() self.focus = false end
 function Frame:SetJustifyH(side) self.justify = side end
 function Frame:CreateFontString() return newFrame("FontString", self) end
 function Frame:CreateTexture() return newFrame("Texture", self) end
@@ -202,6 +206,14 @@ function game.Load()
   end
   game.Addon:OnInitialize()
   return game.Addon, ns
+end
+
+--- CloseSpecialWindows of the game
+function game.Escape()
+  for _, name in pairs(_G.UISpecialFrames) do
+    local frame = _G[name]
+    if frame and frame:IsShown() then frame:Hide() end
+  end
 end
 
 --- Visible widgets of one kind, in the order they were made

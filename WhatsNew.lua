@@ -103,7 +103,7 @@ local function Build()
     local f = CreateFrame("Frame", "AutoSayWhatsNew", UIParent, "BackdropTemplate")
     tinsert(UISpecialFrames, "AutoSayWhatsNew")
     f:SetWidth(WIDTH)
-    f:SetFrameStrata("DIALOG")
+    f:SetFrameStrata("HIGH")
     f:SetToplevel(true)
     f:SetClampedToScreen(true)
     f:EnableMouse(true)
@@ -168,6 +168,7 @@ end
 function Addon:ShowNews()
     frame = frame or Build()
     frame:Show()
+    frame:Raise()
     ShowPage(frame, 1)
 end
 

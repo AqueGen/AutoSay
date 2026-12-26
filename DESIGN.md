@@ -12,7 +12,7 @@ Colors, borders and spacing come from the LibVelvet-1.0 copy in `Libs/` (`Tokens
 - Guild, Mythic+ and Simulation are in the menu only while they are on. When the page shown goes away, Quick setup comes up.
 - A box is one subject: title, a line under it, then the controls. A short count or state may stand at the right of the title.
 - The footer has "Made in Ukraine" in the bottom left corner, under the menu, and the result of the last action beside it, in line with the page. The result goes away with a change of page.
-- A question opens inside the window, over a dark shade. It is asked before a main style replaces the ticks, before Reset to Defaults and before a profile is deleted.
+- A question opens inside the window, over a dark shade. It is asked before a main style replaces the ticks, before Reset to Defaults and before a profile is deleted. Escape answers Cancel; the next Escape closes the window.
 
 ## Controls
 
@@ -34,7 +34,7 @@ Quick setup ends with the lines other people would see, in chat colors, one per 
 
 ## Small windows
 
-The Ask before sending panel, What's new and the session log use the same tokens. In the panel Send is the only gold button.
+The Ask before sending panel, What's new and the session log use the same tokens. In the panel Send is the only gold button. The panel waits for a click, so it stands above the other windows: it is in the DIALOG strata, they are in HIGH.
 
 ## Copy
 
