@@ -12,12 +12,13 @@ Colors, borders and spacing come from the LibVelvet-1.0 copy in `Libs/` (`Tokens
 - Guild, Mythic+ and Simulation are in the menu only while they are on. When the page shown goes away, Quick setup comes up.
 - A box is one subject: title, a line under it, then the controls. A short count or state may stand at the right of the title.
 - The footer has "Made in Ukraine" in the bottom left corner, under the menu, and the result of the last action beside it, in line with the page. The result goes away with a change of page or profile.
-- A question opens inside the window, over a dark shade. It is asked before a main style replaces the ticks, before Reset to defaults on the Behaviour page and before a profile is deleted. Escape answers Cancel; the next Escape closes the window.
+- A question opens inside the window, over a dark shade. It is asked before a main style replaces the ticks, before Reset to defaults (Behaviour and Profiles pages) and before a profile is deleted. Escape answers Cancel; the next Escape closes the window.
 
 ## Controls
 
 - A checkbox with a dash is on in part: some chats or some phrases have it. A click on it clears it.
-- A control that cannot work now stays in place, clearly dimmed with its label. The reason is written near it in the tick color: on a list page right under the title of the phrases.
+- A control that cannot work now stays in place, clearly dimmed with its label. The reason is written near it in the tick color: on a list page right under the title of the phrases. While the addon is off, every page but Quick setup starts with that reason.
+- A cell of a grid that has no control shows a dash.
 - What a player needs to know is visible text; a tooltip only adds detail.
 - A mistake in an input is named right under the input, and the typed text stays.
 - An explanation is a sentence with a full stop. It stands under its control, indented to the label.

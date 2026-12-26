@@ -3,6 +3,7 @@ local game = require("tests.game")
 
 describe("Settings window", function()
   local Addon, W, p
+  local TICK = { 0.94, 0.80, 0.39 }
 
   before_each(function()
     local ns
@@ -77,10 +78,61 @@ describe("Settings window", function()
     assert.is_not_nil(text("Switched off on the Quick setup page: Party."))
     p.guild.onSelfJoin = false
     W.ShowPage("guildGreetings")
-    assert.is_not_nil(text("On login is off on the Guild page"))
-    p.enabled = false
-    W.ShowPage("guildGreetings")
-    assert.is_not_nil(text("the addon is switched off"))
+    assert.is_not_nil(text("Tick On login above to send these."))
+    p.party.enabled, p.party.sendGoodbye, p.raid.sendGoodbye, p.instance.sendGoodbye = true, false, false, false
+    W.ShowPage("goodbyes")
+    assert.is_not_nil(text("Send goodbye on leave is off on the Group page"))
+  end)
+
+  it("says on every page that the addon is off", function()
+    p.testMode = true
+    Addon:OpenConfig()
+    for _, key in ipairs(pageKeys()) do
+      p.enabled = true
+      W.ShowPage(key)
+      assert.is_nil(text("AutoSay is off"), key)
+      p.enabled = false
+      W.ShowPage(key)
+      local notice = assert(text(key == "general" and "the addon is switched off" or "AutoSay is off"), key)
+      assert.same(TICK, { notice.color[1], notice.color[2], notice.color[3] }, key)
+    end
+    W.ShowPage("goodbyes")
+    assert.is_nil(text("Grey lines cannot go out"))
+  end)
+
+  it("paints the reasons for an empty preview like every other warning", function()
+    for _, key in ipairs({ "party", "raid", "instance" }) do p[key].enabled = false end
+    p.guild.enabled, p.guild.onSelfJoin, p.guild.sendGoodbye, p.mythicplus.enabled = true, false, false, true
+    Addon:OpenConfig(nil, "general")
+    for _, part in ipairs({ "Nothing can go out now", "Party is off", "On login and On logout are off" }) do
+      local color = text(part).color
+      assert.same(TICK, { color[1], color[2], color[3] })
+    end
+  end)
+
+  it("marks the cell of the Group page that has no box", function()
+    Addon:OpenConfig(nil, "group")
+    local dashes = 0
+    for _, item in ipairs(game.Shown("FontString")) do
+      if item.text == "-" and item.justify == "CENTER" then dashes = dashes + 1 end
+    end
+    assert.equals(1, dashes)
+  end)
+
+  it("fits the Behaviour page without a scroll bar", function()
+    Addon:OpenConfig(nil, "social")
+    assert.is_not_nil(text("4 h"))
+    local content = W.Text("", 0, 0).parent.parent
+    assert.is_true(content:GetHeight() <= 564, content:GetHeight())
+  end)
+
+  it("keeps the simulated group in two rows of three buttons", function()
+    p.testMode = true
+    Addon:OpenConfig(nil, "testMode")
+    local function row(name) return game.Button(name).points[1][5] end
+    assert.equals(row("Join Party"), row("Enter Instance"))
+    assert.equals(row("Leave Group"), row("Random Player Joins"))
+    assert.not_equals(row("Join Party"), row("Leave Group"))
   end)
 
   it("leaves the grey note out while no listed line is grey", function()
@@ -238,6 +290,21 @@ describe("Settings window", function()
     end)
   end)
 
+  it("asks before a profile goes back to the defaults", function()
+    local resets = 0
+    local reset = Addon.db.ResetProfile
+    function Addon.db.ResetProfile(db) resets = resets + 1 return reset(db) end
+    Addon:OpenConfig(nil, "profiles")
+    game.Button("Reset to defaults"):Press()
+    game.Button("Cancel"):Press()
+    assert.equals(0, resets)
+    game.Button("Reset to defaults"):Press()
+    assert.equals(0, resets)
+    game.Button("Reset"):Press()
+    assert.equals(1, resets)
+    assert.has_error(function() game.Button("Cancel") end)
+  end)
+
   it("stays below the panel that waits for a click", function()
     Addon:OpenConfig()
     Addon:ShowNews()
@@ -385,11 +452,27 @@ describe("Settings window", function()
       redraw()
       assert.same({}, p.party.customGreetings)
       assert.equals(256, #own.text)
-      assert.is_not_nil(text("Message is too long"))
+      assert.is_not_nil(text("256 / 255"))
+      assert.is_false(game.Button("Add"):IsEnabled())
+      own.text = ("x"):rep(300)
       own:Fire("OnTextChanged", true)
       redraw()
-      assert.is_nil(text("Message is too long"))
+      assert.is_not_nil(text("300 / 255"))
+      own.text = ("x"):rep(255)
+      own:Fire("OnTextChanged", true)
+      redraw()
+      assert.is_nil(text(" / 255"))
+      assert.is_true(game.Button("Add"):IsEnabled())
+      own.text = ("x"):rep(278)
+      own:Fire("OnTextChanged", true)
+      redraw()
+      assert.is_not_nil(text("278 / 255"))
+      own:Fire("OnEnterPressed")
+      redraw()
+      assert.same({}, p.party.customGreetings)
       own:SetText("  my hello ")
+      own:Fire("OnTextChanged", true)
+      redraw()
       game.Button("Add"):Press()
       redraw()
       assert.equals("my hello", p.party.customGreetings[1].text)

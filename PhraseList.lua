@@ -77,19 +77,24 @@ local function drawOwn(def)
         local function add(text)
             text = text:match("^%s*(.-)%s*$")
             if text == "" then return end
-            if #text > Phrases.MAX_BYTES then return problem(L["Message is too long (max 255 characters)"]) end
+            if #text > Phrases.MAX_BYTES then return problem() end
             if not Phrases.SetOwn(Addon.db.profile, list, text, true) then return problem(L["Own lines full"]) end
             if not Phrases.IsMPlus(list.kind) then Addon:WarnMPlusTokens(text) end
             input:SetText("")
             problem()
         end
-        input = W.Input("own", PAD, W.y, W.INNER_W - 70 - GAP, L["Own line hint"], add, function() if def.problem then problem() end end)
+        input = W.Input("own", PAD, W.y, W.INNER_W - 70 - GAP, L["Own line hint"], add, function(text)
+            if def.problem or def.long or #text > Phrases.MAX_BYTES then problem() end
+        end)
         if input.page ~= def.key then
             input.page = def.key
             input:SetText("")
         end
-        W.Button("ownAdd", L["Add"], W.CONTENT_W - PAD, W.y, function() add(input:GetText()) end, { right = true, width = 70 })
+        local size = #input:GetText():match("^%s*(.-)%s*$")
+        def.long = size > Phrases.MAX_BYTES
+        W.Button("ownAdd", L["Add"], W.CONTENT_W - PAD, W.y, function() add(input:GetText()) end, { right = true, width = 70, off = def.long })
         W.y = W.y + 22 + GAP
+        if def.long then W.Note(L["Own line too long"]:format(size, Phrases.MAX_BYTES), T.tick) end
     end
     if def.problem and def.problemEpoch == Addon.configViewEpoch then W.Note(def.problem, T.tick) end
     if def.hint then W.Note(def.hint) end
@@ -116,11 +121,14 @@ local function phraseRow(def, index, msg, tag)
     return off
 end
 
-local function whyOff(def)
+local function drawWhyOff(def)
     local why, chats = Phrases.WhyOff(Addon.db.profile, def.list)
-    if why == "addon" then return L["List addon off"] end
-    if why == "chats" then return L["Channel off notice"]:format(W.ChatNames(chats)) end
-    if why == "trigger" then return L["List trigger off"]:format(def.trigger, W.pages[W.pages[def.key].parent].title) end
+    if why == "chats" then
+        W.Note(L["Channel off notice"]:format(W.ChatNames(chats)), T.tick)
+    elseif why == "trigger" then
+        W.Note(def.top and L["List trigger above"]:format(def.trigger) or L["List trigger off"]:format(def.trigger, W.pages[W.pages[def.key].parent].title), T.tick)
+    end
+    return why
 end
 
 local function selectedKeys(def)
@@ -151,8 +159,7 @@ local function drawPhrases(def)
 
     W.Box(L["Ready-made phrases"], searching and L["Found N of M"]:format(count, #def.pool)
         or L["Selected N of M"]:format(Phrases.CountTicked(p, list, def.pool), #def.pool))
-    local why = whyOff(def)
-    if why then W.Note(why, T.tick) end
+    local why = drawWhyOff(def)
     local empty = Phrases.EmptyChannels(p, list, def.pool)
     if #empty > 0 then W.Note(L["Nothing selected notice"]:format(W.ChatNames(empty)), T.tick) end
 

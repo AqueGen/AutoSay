@@ -395,11 +395,12 @@ local function draw()
     layer:SetAllPoints()
     wipe(used)
     boxCount, textCount, W.y = 0, 0, 0
+    if current ~= "general" and not Addon.db.profile.enabled then W.Note(L["Addon off notice"], T.tick, 2) end
     W.pages[current].draw()
     for key, widget in pairs(cache) do
         if not used[key] then widget:Hide() end
     end
-    content:SetHeight(math.max(W.y, 1))
+    content:SetHeight(math.max(W.y - GAP, 1))
 end
 
 local function placeFrame()

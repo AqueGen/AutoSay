@@ -83,7 +83,7 @@ local function drawPreview()
         W.y = W.y + 2
         W.Note(L["Preview sample note"])
     end
-    for _, note in ipairs(notes) do W.Note(note, note == L["Preview ask note"] and T.tick or T.text) end
+    for _, note in ipairs(notes) do W.Note(note, (#lines == 0 or note == L["Preview ask note"]) and T.tick or T.text) end
     W.EndBox()
 end
 
@@ -233,7 +233,7 @@ W.AddPage("social", { title = L["Behaviour"], draw = function()
 
     W.Box(L["Limits"])
     number("budget", "social", "budgetPerHour", L["Hourly message budget"], 4, 30, 1, "%d", L["Maximum automatic messages per hour, all triggers combined"])
-    number("person", "social", "personCooldownHours", L["Per-person cooldown (hours)"], 1, 24, 1, "%d", L["Do not target the same player more often than this"])
+    number("person", "social", "personCooldownHours", L["Per-person cooldown (hours)"], 1, 24, 1, L["%d h"], L["Do not target the same player more often than this"])
     field("social", "listen", L["Social listening"], L["Social listening example"], { note = L["Skip a message if someone else already said it"] })
     W.EndBox()
 
@@ -304,6 +304,8 @@ W.AddPage("group", { title = L["Group"], draw = function()
                 end, {
                     title = W.ChatNames({ key }) .. ": " .. label, tip = cellTip, off = off,
                 })
+            else
+                W.Text("-", columnX(i), W.y + 4, COLUMN_W, T.muted):SetJustifyH("CENTER")
             end
         end
         W.Text(label, parent and PAD + 18 or PAD, W.y + 4, nil, anyOn and T.text or W.OFF)
@@ -410,7 +412,7 @@ end
 
 W.AddPage("profiles", { title = L["Profiles"], draw = function()
     local db = Addon.db
-    W.Box(L["Profiles"], L["Current profile"]:format(db:GetCurrentProfile()))
+    W.Box(L["Profiles"])
     W.Note(L["Profiles intro"])
     profileRow(L["Profile use"], L["Profile use note"], function(x)
         W.Dropdown("profile", x, W.y, 260, Addon:ProfileOptions(true), db:GetCurrentProfile(), function(name)
@@ -454,8 +456,13 @@ W.AddPage("profiles", { title = L["Profiles"], draw = function()
     end)
     profileRow(L["Profile reset"], L["Profile reset note"], function(x)
         W.Button("resetProfile", L["Reset to Defaults"], x, W.y, function()
-            db:ResetProfile()
-            W.Say(L["Profile was reset"])
+            W.Ask({
+                title = L["Reset to Defaults"], text = L["Reset defaults confirm"], yes = L["Reset"],
+                accept = function()
+                    db:ResetProfile()
+                    W.Say(L["Profile was reset"])
+                end,
+            })
         end)
     end)
     W.EndBox()
@@ -498,6 +505,8 @@ W.AddPage("testMode", {
             { "simParty", L["Join Party"], simulate("TestJoinParty"), { tip = L["Simulate joining a party"] } },
             { "simRaid", L["Join Raid"], simulate("TestJoinRaid"), { tip = L["Simulate joining a raid"] } },
             { "simInstance", L["Enter Instance"], simulate("TestJoinInstance"), { tip = L["Simulate zoning into an instance group"] } },
+        })
+        W.Buttons({
             { "simLeave", L["Leave Group"], simulate("TestLeaveGroup"), { tip = L["Simulate leaving current group"], off = noGroup } },
             { "simReconnect", L["Reconnect"], simulate("TestReconnect"), { tip = L["Simulate reconnecting to group"], off = noGroup } },
             { "simPlayer", L["Random Player Joins"], simulate("TestPlayerJoins"), { tip = L["Simulate a random player joining your group"], off = noGroup } },
